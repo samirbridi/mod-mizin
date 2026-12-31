@@ -14,6 +14,7 @@ public class Arranque extends BroadcastReceiver {
 
     static void assume(Context c) {
         if (!Mod.ativo(c)) return;
+        Mod.telas(c);
         int boot = Settings.Global.getInt(c.getContentResolver(), Settings.Global.BOOT_COUNT, 0);
         if (boot == Mod.sp(c).getInt("boot_assumido", -1)) return;
         Mod.sp(c).edit().putInt("boot_assumido", boot).apply();

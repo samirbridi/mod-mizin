@@ -1,6 +1,6 @@
 # MOD Mizin
 
-Tela inicial de carro para boxes **Carlinkit com Android 13**: barra lateral fixa, até três apps na mesma tela, modo dia e noite, fundos e tela de abertura.
+Tela inicial de carro para boxes **Carlinkit com Android 13, 14 ou 15**: barra lateral fixa, até três apps na mesma tela, modo dia e noite, fundos e tela de abertura.
 
 [![Passeio em vídeo pelo MOD Mizin](docs/videos/passeio.jpg)](https://carlinkitmod.pages.dev/)
 
@@ -12,20 +12,22 @@ Tela inicial de carro para boxes **Carlinkit com Android 13**: barra lateral fix
 
 ## Situação: versão de teste
 
-A v0.3.1 foi testada **só em emulador**. O mesmo motor de janelas roda na box do autor (SC218, SDM660) numa versão particular, mas este app ainda não foi instalado numa box de fábrica. Se você testar, [conte como foi](../../issues/new/choose): é o que mais ajuda agora.
+A v0.5.0 foi testada **só em emulador**, com Android 13, 14 e 15. O mesmo motor de janelas roda na box do autor (SC218, SDM660) numa versão particular, mas este app ainda não foi instalado numa box de fábrica. Se você testar, [conte como foi](../../issues/new/choose): é o que mais ajuda agora.
 
 | Box | Situação |
 |---|---|
 | SDM660, Android 13 | Falta a instalação limpa numa box |
 | SM6225, Android 13 | Deve funcionar; falta testar. "Mais velocidade" fica desligado |
-| Outros processadores, Android 13 | O app tenta; se a box não liberar o acesso, nada muda |
-| Android 11, 12, 14 ou mais novo | Ainda não. O app avisa e não altera nada |
+| Android 14 e 15 | **Experimental:** passou no emulador; falta testar numa box |
+| Outros processadores | O app tenta; se a box não liberar o acesso, nada muda |
+| Android 11, 12, 16 ou mais novo | Ainda não. O app avisa e não altera nada |
 
 ## O que faz
 
 - **Tela inicial** com relógio, destino, música e atalhos para abrir dois ou três apps juntos.
 - **Barra lateral** sempre à mão, com os seus apps, Voltar, Início, divisão e Central.
 - **Até três apps na mesma tela.** Um toque no app menor, ou no ícone dele na barra, troca de lugar com o maior; arraste a barra entre eles para mudar o tamanho.
+- **Tipo de rede e temperatura** na barra. A temperatura é opcional, com dados do [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 - **Dia e noite** pela altura do sol, ou fixo.
 - **Dez fundos**, contando uma foto sua, e **tela de abertura** com o que falta para a box ficar pronta.
 - **Remoção limpa:** guarda como a box estava e devolve ao sair. O sistema original não é alterado.
@@ -62,4 +64,4 @@ Carlinkit, Android, CarPlay e as demais marcas são dos seus donos e aparecem s�
 
 ---
 
-**In English:** unofficial, hobby-made car launcher for Carlinkit boxes on Android 13 (side rail, up to three apps on screen, day/night, boot screen). Tested in the emulator only so far. Not affiliated with or authorized by Carlinkit; use at your own risk. Issues and pull requests in English are welcome.
+**In English:** unofficial, hobby-made car launcher for Carlinkit boxes on Android 13, 14 or 15 (side rail, up to three apps on screen, day/night, boot screen). Tested in the emulator only so far. Not affiliated with or authorized by Carlinkit; use at your own risk. Issues and pull requests in English are welcome.

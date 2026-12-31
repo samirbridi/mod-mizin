@@ -33,8 +33,8 @@ final class Caixa {
         return p.isEmpty() ? Build.HARDWARE : p;
     }
 
-    /** O motor de janelas usa partes internas do Android que mudam a cada versão; só a 13 foi testada. */
-    static boolean divisao() { return Build.VERSION.SDK_INT == 33; }
+    /** O motor de janelas usa partes internas do Android que mudam a cada versão. A 14 e a 15 foram testadas só em simulador. */
+    static boolean divisao() { return Build.VERSION.SDK_INT >= 33 && Build.VERSION.SDK_INT <= 35; }
 
     /** Os limites de calor e as velocidades foram medidos só no SDM660. */
     static boolean velocidade() {

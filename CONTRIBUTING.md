@@ -29,7 +29,7 @@ O projeto é Java puro, sem Gradle nem bibliotecas. Os nomes e comentários est�
 O começo é `Caixa.java`, que diz o que o aparelho é e o que já foi testado nele.
 
 1. **Tem acesso?** O MOD precisa de um `adbd` que responda dentro da própria box, com root e sem pedir chave. Sem isso ele não liga.
-2. **É Android 13?** O motor (`wm/ModWm.java`) usa partes internas do Android que mudam a cada versão, com as assinaturas em `stubs/`. Outra versão pede novas assinaturas e um teste completo da divisão; só depois mude `Caixa.divisao()`.
+2. **É Android 13, 14 ou 15?** O motor (`wm/ModWm.java`) usa partes internas do Android que mudam a cada versão, com as assinaturas em `stubs/`. Outra versão pede novas assinaturas e um teste completo da divisão; só depois mude `Caixa.divisao()`.
 3. **Como ela liga?** `Arranque.java`, `Carrega.java` e o ajuste `persist.vendor.launcher.select` tratam do jeito que a ROM da Carlinkit abre a tela inicial. Outra marca deve ter o seu.
 4. **Quais apps de fábrica existem?** Os nomes `com.suding.*`, `com.sd.*` e `com.carsyso.*` são das boxes Carlinkit.
 
@@ -45,4 +45,4 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Porta 5599 -OutApk saida\tes
 python ferramentas\mod_adbd_emulador.py "$env:ANDROID_HOME\platform-tools\adb.exe" emulator-5554
 ```
 
-O segundo comando faz o papel da box e precisa ficar aberto. Use um Android 13 (API 33) e `adb shell wm size 1920x984`. O que depende de root não funciona ali: recuo da barra, topo escondido e velocidade.
+O segundo comando faz o papel da box e precisa ficar aberto. Use um Android 13, 14 ou 15 (API 33 a 35) e `adb shell wm size 1920x984`. Numa imagem "Google APIs" (sem Play Store), `adb root` libera também o recuo da barra e o topo escondido; a velocidade só existe na box.

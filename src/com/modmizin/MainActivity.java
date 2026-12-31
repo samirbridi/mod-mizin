@@ -17,6 +17,7 @@ import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -107,12 +108,29 @@ public class MainActivity extends Activity {
         capa = new View(this);
         capa.setVisibility(View.GONE);
         raiz.addView(capa, -1, -1);
+        raiz.addView(new Espelho(this), -2, -1);
         setContentView(raiz);
+        // ocupa também a faixa da barra lateral, que o Android reserva como borda de tela; depois do setContentView, que repõe o valor do tema
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            getWindow().setAttributes(p);
+            getWindow().getDecorView().setOnApplyWindowInsetsListener((v, i) -> v.onApplyWindowInsets(new android.view.WindowInsets.Builder(i)
+                    .setInsets(android.view.WindowInsets.Type.displayCutout(), android.graphics.Insets.NONE).setDisplayCutout(null).build()));
+        }
         aba(getIntent());
         Mod.ouvir(muda);
-        if (base() && Settings.canDrawOverlays(this)) startService(new Intent(this, Lateral.class));
+        if (base()) lateral();
         mostra();
         if (base()) rotaAoLigar(getIntent());
+    }
+
+    /** Liga a barra. Se o Android perdeu a permissão dela (energia cortada antes de gravar), pede de novo pelo motor. */
+    private void lateral() {
+        if (Settings.canDrawOverlays(this)) { startService(new Intent(this, Lateral.class)); return; }
+        if (Mod.ativo(this)) Motor.get(this).shell(Motor.permissoes(this), r -> {
+            if (Settings.canDrawOverlays(this)) startService(new Intent(this, Lateral.class));
+        });
     }
 
     @Override
@@ -216,7 +234,13 @@ public class MainActivity extends Activity {
         capaDisco = playIc = null;
         vivo = null;
         corpo.removeAllViews();
-        corpo.setPadding(Tela.recuo(this) ? 0 : dp(Mod.RAIL_DP), 0, 0, 0);
+        boolean dentro = Build.VERSION.SDK_INT >= 30 || !Tela.recuo(this);
+        corpo.setPadding(dentro ? dp(Mod.RAIL_DP) : 0, 0, 0, 0);
+        int esq = dentro && Tela.recuo(this) ? dp(Mod.RAIL_DP) : 0;
+        for (View v : new View[]{fundo, veu}) {
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) v.getLayoutParams();
+            if (p.leftMargin != esq) { p.leftMargin = esq; v.setLayoutParams(p); }
+        }
         // fora do Início as telas são escuras à noite e claras de dia, sem foto atrás
         boolean foto = INICIO.equals(aba) || VISUAL.equals(aba);
         fundo(foto);
@@ -598,6 +622,9 @@ public class MainActivity extends Activity {
         m.addView(txt("Aparência", 28, t.fg, 600));
         m.addView(modos(), lp(-1, 76, 0, 0, 20));
         s.addView(m, lp(-1, 0, 1, 0, 16));
+        boolean clima = Clima.ligado(this);
+        chave(s, R.drawable.i_sun, "Temperatura na barra", clima && !Clima.temPosicao(this) ? "Esperando a localização da box" : "Região aproximada, por Open-Meteo.com",
+                clima, on -> Clima.ligado(this, on), null);
 
         LinearLayout f = cartao(24);
         f.setPadding(dp(28), 0, dp(20), 0);

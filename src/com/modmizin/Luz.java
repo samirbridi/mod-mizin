@@ -42,6 +42,7 @@ final class Luz {
             float lo = Math.round(Float.parseFloat(m.group(3) + "." + m.group(4)) * 10) / 10f;
             Mod.sp(c).edit().putFloat("lat", la).putFloat("lon", lo).apply();
             confere(c);
+            Clima.confere(c);
         });
     }
 

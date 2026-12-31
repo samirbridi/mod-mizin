@@ -31,7 +31,13 @@ final class Motor {
      * Legenda: deixa transparentes as cores dos botões minimizar e fechar das janelas livres. Só as cores: trocar os desenhos
      * derruba o SystemUI. Topo: barra de status com 1 px (o arrasto do topo ainda abre as notificações) e os ícones dela fora da tela.
      */
-    private static final String LEGENDA = ajuste("ModLegenda", "legenda",
+    private static final boolean NOVO = android.os.Build.VERSION.SDK_INT >= 34;
+    /** Medidas que, do Android 14 em diante, só o motor consegue registrar. */
+    private static final List<String> MEDIDAS = new ArrayList<>();
+    private static final String LEGENDA = NOVO ? ajuste("ModLegenda", "legenda",
+            "com.android.systemui color/decor_button_dark_color 0x1c 0x00000000",
+            "com.android.systemui color/decor_button_light_color 0x1c 0x00000000")
+            : ajuste("ModLegenda", "legenda",
             "com.android.systemui color/decor_caption_title_color 0x1c 0x00000000",
             "com.android.systemui color/decor_button_dark_color 0x1c 0x00000000",
             "com.android.systemui color/decor_button_light_color 0x1c 0x00000000");
@@ -41,8 +47,13 @@ final class Motor {
 
     /** Recuo dos apps para a barra lateral. */
     private static final String RECUO = "cmd overlay list | grep -q '\\[x\\] com.android.shell:ModLeftRail$' || { "
-            + "cmd overlay fabricate --target android --name ModLeftRail android:dimen/waterfall_display_left_edge_size 0x05 0x"
-            + String.format("%06x01", Mod.RAIL_DP) + "; cmd overlay enable --user 0 com.android.shell:ModLeftRail; }";
+            + fabrica("ModLeftRail", "android", "dimen/waterfall_display_left_edge_size", "0x05", String.format("0x%06x01", Mod.RAIL_DP))
+            + "cmd overlay enable --user 0 com.android.shell:ModLeftRail; }";
+
+    private static String fabrica(String nome, String alvo, String recurso, String tipo, String valor) {
+        if (NOVO && "0x05".equals(tipo)) { MEDIDAS.add("F " + nome + " " + alvo + " " + recurso + " " + valor); return ""; }
+        return "cmd overlay fabricate --target " + alvo + " --name " + nome + " " + alvo + ":" + recurso + " " + tipo + " " + valor + "; ";
+    }
 
     /** Aplica, observa por alguns segundos e, se o SystemUI ou o system_server reiniciar, desfaz e não tenta mais. */
     private static String ajuste(String nome, String chave, String... itens) {
@@ -50,9 +61,7 @@ final class Motor {
         for (int i = 0; i < itens.length; i++) {
             String[] f = itens[i].split(" ");
             String o = "com.android.shell:" + nome + (i + 1);
-            poe.append("cmd overlay fabricate --target ").append(f[0]).append(" --name ").append(nome).append(i + 1).append(' ')
-                    .append(f[0]).append(':').append(f[1]).append(' ').append(f[2]).append(' ').append(f[3])
-                    .append("; cmd overlay enable --user 0 ").append(o).append("; ");
+            poe.append(fabrica(nome + (i + 1), f[0], f[1], f[2], f[3])).append("cmd overlay enable --user 0 ").append(o).append("; ");
             tira.append("cmd overlay disable --user 0 ").append(o).append("; ");
         }
         return "while [ -z \"$(pidof com.android.systemui)\" ]; do sleep 0.3; done; [ \"$(getprop persist.modmizin." + chave + ")\" = 0 ] && { echo desligado; exit; }; "
@@ -60,6 +69,12 @@ final class Motor {
                 + "v() { echo $(pidof com.android.systemui) $(pidof system_server); }; p=$(v); " + poe
                 + "for i in 1 2 3 4 5 6; do sleep 1; [ \"$(v)\" = \"$p\" ] || { setprop persist.modmizin." + chave + " 0; "
                 + "for k in 1 2 3 4 5 6 7 8; do " + tira + "sleep 3; done; echo desfeito; exit; }; done; echo aplicado";
+    }
+
+    /** O Android só grava estas permissões no disco até 30 min depois: "write-settings" grava já, porque no carro a energia cai sem aviso. */
+    static String permissoes(Context c) {
+        String p = c.getPackageName();
+        return "appops set " + p + " SYSTEM_ALERT_WINDOW allow; appops set " + p + " GET_USAGE_STATS allow; appops write-settings; ";
     }
 
     private static Motor eu;
@@ -156,6 +171,7 @@ final class Motor {
     /** O que o MOD muda na aparência do Android. Ao ligar, vem antes mesmo de os dados serem liberados: o Início já nasce no lugar. */
     void ajustes() {
         shell(portaria(rede(c)), null);
+        for (String m : MEDIDAS) manda(m);
         shell(RECUO, null);
         // o topo primeiro: a tela de abertura espera por ele
         shell(TOPO, x -> {

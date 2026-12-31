@@ -1,7 +1,6 @@
 package com.modmizin;
 
 import android.app.Activity;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -89,6 +88,7 @@ public final class PrimeiroUso extends Activity {
     }
 
     private void entra() {
+        Mod.telas(this);
         startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         finish();
     }
@@ -196,7 +196,7 @@ public final class PrimeiroUso extends Activity {
         dado(e, "Tela do carro", m.widthPixels + " × " + m.heightPixels);
         dado(e, "Espaço livre", Environment.getDataDirectory().getUsableSpace() / 1000000000L + " GB");
         TextView n = txt(Caixa.oraDrive(this) ? "As duas disputariam a tela inicial e a barra lateral. Remova a outra antes de usar esta."
-                : !Caixa.divisao() ? "Esta versão do MOD só foi testada no Android 13. Nada foi alterado na sua box."
+                : !Caixa.divisao() ? "Esta versão do MOD só foi testada nos Androids 13, 14 e 15. Nada foi alterado na sua box."
                 : !Caixa.carlinkit(this) ? "Não achei os apps da Carlinkit aqui. Você pode tentar: se a box não liberar o acesso, nada muda."
                 : "O sistema original não é alterado. Para voltar ao que era, basta remover o MOD.", 26, T.mut, 400);
         n.setLineSpacing(0, 1.25f);
@@ -399,11 +399,9 @@ public final class PrimeiroUso extends Activity {
                 return;
             }
             Desenho.sp(this).edit().putBoolean("ativo", true).commit();
-            for (Class<?> k : new Class<?>[]{MainActivity.class, Carrega.class})
-                getPackageManager().setComponentEnabledSetting(new ComponentName(this, k), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            Mod.telas(this);
             String p = getPackageName();
-            m.shell("appops set " + p + " SYSTEM_ALERT_WINDOW allow; appops set " + p + " GET_USAGE_STATS allow; "
-                    + "cmd package set-home-activity " + p + "/.MainActivity; sleep 1", x -> {
+            m.shell(Motor.permissoes(this) + "cmd package set-home-activity " + p + "/.MainActivity; sleep 1; sync", x -> { // no carro a energia cai sem aviso: grava tudo já
                 m.ajustes();
                 // dá tempo de a barra e o recuo dela entrarem antes de mostrar a tela inicial
                 startService(new Intent(this, Lateral.class));

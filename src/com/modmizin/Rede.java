@@ -39,6 +39,7 @@ final class Rede {
     private static void muda(Context c, boolean b) {
         if (b == boa) return;
         boa = b;
+        if (b) Clima.agora(c);
         if (!b) { semDesde = SystemClock.elapsedRealtime() / 1000; return; }
         Paineis p = Paineis.get(c);
         boolean visivel = p.posicao(Mod.WAZE) >= 0;

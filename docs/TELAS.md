@@ -3,7 +3,7 @@
 > **Use por sua conta e risco.** Projeto feito por hobby, sem ligação com a Carlinkit e sem autorização dela.
 > Quem instala assume qualquer dano, defeito, perda de dados ou de garantia. O autor não se responsabiliza.
 
-As imagens são da versão 0.3.1, num simulador com Android 13 e tela de 1920×984. O MOD ainda não foi provado
+As imagens do Início na Estrada e da Central são da versão 0.5.0; as outras e os vídeos são da 0.3.1. Foram feitas num simulador com Android 13 e tela de 1920×984. O MOD ainda não foi provado
 numa box de verdade. Na Central, temperatura e velocidade aparecem com um traço porque o simulador não informa
 esses valores. As músicas são arquivos de exemplo.
 
@@ -26,7 +26,7 @@ Hora, destino, casa, trabalho, música e atalhos que abrem dois ou três apps de
 Um toque num app menor, ou no ícone dele na barra, troca de lugar com o maior. O toque direto no app depende do acesso
 da box e não funciona no simulador. Para ver um deles em tela cheia,
 toque no ícone dele na barra lateral.
-A divisão só funciona no Android 13.
+A divisão funciona nos Androids 13, 14 e 15.
 
 ## Central
 
@@ -34,7 +34,7 @@ A divisão só funciona no Android 13.
 |---|---|
 | ![Central à noite](telas/central_noite.jpg) | ![Central de dia](telas/central_dia.jpg) |
 
-Wi-Fi, Bluetooth, acesso técnico, rota ao ligar, aparência, desempenho e o botão para remover o MOD.
+Wi-Fi, Bluetooth, acesso técnico, rota ao ligar, aparência, temperatura na barra, desempenho e o botão para remover o MOD.
 
 ## Aparência e apps
 

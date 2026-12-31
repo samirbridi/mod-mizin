@@ -9,19 +9,26 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.graphics.Rect;
 import android.hardware.input.InputManager;
+import android.hardware.input.InputManagerGlobal;
+import android.os.Binder;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
+import android.view.WindowInsets;
 import android.window.WindowContainerTransaction;
 import android.window.WindowOrganizer;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,19 +42,24 @@ import java.util.List;
  *           I intentUri                            abre um intent (ex.: rota no Waze)
  *           R pkg        fecha a tarefa            K codigo   tecla (4 = voltar)
  *           X id comando roda um comando de shell  Q          pede o estado
+ *           F nome alvo recurso valor   registra (sem ligar) uma medida do Android; do 14 em diante o comando "cmd overlay" recusa
  * Saída:    S id;pkg;modo;tipo;visivel;l;t;r;b[TAB...]   tarefas, da frente para o fundo
  *           T pkg hora   toque simples num app do lado, sem mais toques depois
  *           X id texto | E erro | OK pronto
  */
 public final class ModWm {
     /** Recuos que só o app recebe: topo como "climate bar" (conta como barra de status) e lados como recorte de tela. */
-    private static final int[] TOPO = {20}, ESQ = {11}, DIR = {13};
+    private static final int TOPO = 0, ESQ = 1, DIR = 2;
     /**
      * PAINEL (multijanela) não tem legenda nem alças do Android, mas o SystemUI só posiciona janelas livres. Por isso cada
      * mudança passa por FREEFORM, espera o SystemUI pôr a janela no lugar e então vira PAINEL, que conserva a posição.
      */
     private static final int PAINEL = 6, FREEFORM = 5, FULLSCREEN = 1, STANDARD = 1;
-    private static final int[] LEGENDA = {2};
+    /**
+     * Do 14 em diante quem põe a janela no lugar são as transições do Android. O app já abre como PAINEL e muda de tamanho por
+     * "resizeTask", que avisa o SystemUI; "startNewTransition", chamado daqui, derruba o SystemUI.
+     */
+    private static final boolean TRANSICAO = Build.VERSION.SDK_INT >= 34;
     /** Largura a partir da qual os apps usam o desenho de tablet. */
     private static final int LARGURA = 600;
     private static final long ASSENTA = 180, PASSO = 60;
@@ -75,6 +87,7 @@ public final class ModWm {
                 while ((s = in.readLine()) != null) {
                     final String line = s;
                     if (line.startsWith("X ")) new Thread(() -> shell(line)).start();
+                    else if (line.startsWith("F ")) medida(line.substring(2)); // aqui mesmo: o comando que liga vem logo atrás
                     else if (line.startsWith("T")) main.post(() -> Toque.areas(line.length() > 2 ? line.substring(2) : ""));
                     else h.post(() -> run(line));
                 }
@@ -84,6 +97,31 @@ public final class ModWm {
         }, "entrada").start();
         out("OK pronto");
         Looper.loop();
+    }
+
+    /** O mesmo que "cmd overlay fabricate ... 0x05 valor". Se já existe, não refaz: isso piscaria a tela a cada partida. */
+    private static void medida(String s) {
+        try {
+            String[] f = s.split(" ");
+            String om = "android.content.om.";
+            Object b = Class.forName(om + "FabricatedOverlay$Builder").getConstructor(String.class, String.class, String.class)
+                    .newInstance("com.android.shell", f[0], f[1]);
+            b.getClass().getMethod("setResourceValue", String.class, int.class, int.class)
+                    .invoke(b, f[1] + ":" + f[2], TypedValue.TYPE_INT_DEC, Long.decode(f[3]).intValue());
+            Object o = b.getClass().getMethod("build").invoke(b), id = o.getClass().getMethod("getIdentifier").invoke(o);
+            Object sv = Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, "overlay");
+            Object m = Class.forName(om + "IOverlayManager$Stub").getMethod("asInterface", IBinder.class).invoke(null, sv);
+            Class<?> im = Class.forName(om + "IOverlayManager");
+            if (im.getMethod("getOverlayInfoByIdentifier", id.getClass(), int.class).invoke(m, id, 0) != null) return;
+            Field c = o.getClass().getDeclaredField("mOverlay");
+            c.setAccessible(true);
+            Object dentro = c.get(o), e = ((List<?>) dentro.getClass().getField("entries").get(dentro)).get(0);
+            e.getClass().getField("dataType").setInt(e, TypedValue.TYPE_DIMENSION);
+            Object t = Class.forName(om + "OverlayManagerTransaction$Builder").getConstructor().newInstance();
+            t.getClass().getMethod("registerFabricatedOverlay", o.getClass()).invoke(t, o);
+            Object tr = t.getClass().getMethod("build").invoke(t);
+            im.getMethod("commit", tr.getClass()).invoke(m, tr);
+        } catch (Throwable e) { out("E medida " + s + " " + (e.getCause() != null ? e.getCause() : e)); }
     }
 
     private static void poke(long ms) {
@@ -120,6 +158,8 @@ public final class ModWm {
         int folga;
         /** Desde quando a janela livre está visível; o SystemUI não posiciona janela escondida. */
         long visivel;
+        /** Já foi vista fora do lugar: no 14 a primeira vez pode ser só a animação passando. */
+        boolean fora;
     }
 
     private static void place(String arg, boolean porCima) throws Exception {
@@ -146,23 +186,30 @@ public final class ModWm {
                 any = true;
             }
         List<Item> novos = new ArrayList<>(), mudam = new ArrayList<>();
+        List<Passo> mede = new ArrayList<>();
         for (int n = itens.size() - 1; n >= 0; n--) {
             Item i = itens.get(n);
             RootTaskInfo k = find(i.pkg);
             if (k == null) { novos.add(i); continue; }
-            if (i.inteira) {
+            if (i.inteira && TRANSICAO && k.getWindowingMode() != FULLSCREEN) {
+                // cresce primeiro; só depois deixa de ser painel, senão a imagem fica deslocada
+                mede.add(() -> atm.resizeTask(k.taskId, null, 0));
+                final int esta = round + 1;
+                h.postDelayed(() -> { if (esta == round) inteira(k); }, 700);
+            } else if (i.inteira) {
                 t.setWindowingMode(k.token, FULLSCREEN);
                 t.setBounds(k.token, null);
                 t.setSmallestScreenWidthDp(k.token, 0);
             } else if (k.getWindowingMode() != PAINEL || !i.r.equals(k.bounds)) {
-                poe(t, k, i, FREEFORM);
-                mudam.add(i);
+                if (TRANSICAO) { veste(t, k, i); mede.add(() -> atm.resizeTask(k.taskId, i.r, 0)); }
+                else { poe(t, k, i, FREEFORM); mudam.add(i); }
             }
             // já no lugar: só vem para a frente, sem o app perceber mudança nenhuma
             t.reorder(k.token, true);
             any = true;
         }
         if (any) new WindowOrganizer().applyTransaction(t);
+        for (Passo p : mede) p.faz();
         final int mine = ++round;
         tentativas = 0;
         if (!mudam.isEmpty()) h.postDelayed(() -> assenta(mudam, mine, 80), PASSO);
@@ -178,13 +225,70 @@ public final class ModWm {
         }
     }
 
+    private interface Passo { void faz() throws Exception; }
+
+    private static void inteira(RootTaskInfo k) {
+        WindowContainerTransaction t = new WindowContainerTransaction();
+        t.setWindowingMode(k.token, FULLSCREEN);
+        t.setBounds(k.token, null);
+        t.setSmallestScreenWidthDp(k.token, 0);
+        new WindowOrganizer().applyTransaction(t);
+    }
+
     private static int round;
 
     /** A menor largura vai fixa em todos os painéis: é a mudança dela que faz apps como o Spotify se recriarem ao trocar de tamanho. */
     private static void poe(WindowContainerTransaction t, RootTaskInfo k, Item i, int modo) {
         t.setWindowingMode(k.token, modo);
-        t.setBounds(k.token, i.r);
+        if (!TRANSICAO) t.setBounds(k.token, i.r);
         t.setSmallestScreenWidthDp(k.token, LARGURA);
+    }
+
+    /** Vira PAINEL: sem legenda e com o respiro do app. */
+    private static void veste(WindowContainerTransaction t, RootTaskInfo k, Item i) {
+        poe(t, k, i, PAINEL);
+        if (Build.VERSION.SDK_INT == 33) t.removeInsetsProvider(k.token, new int[]{2}); // no 14 a legenda leva o recuo dela embora
+        if (i.folga <= 0) return;
+        Rect r = i.r;
+        recua(t, k, TOPO, new Rect(r.left, r.top, r.right, r.top + i.folga));
+        if (r.width() > r.height()) {
+            recua(t, k, ESQ, new Rect(r.left, r.top, r.left + i.folga, r.bottom));
+            recua(t, k, DIR, new Rect(r.right - i.folga, r.top, r.right, r.bottom));
+        } else {
+            // estreito, o próprio Waze já deixa margem dos lados
+            recua(t, k, ESQ, null);
+            recua(t, k, DIR, null);
+        }
+    }
+
+    private static final Binder DONO = new Binder();
+
+    /** Recuo de um lado do app (null tira). A chamada do Android mudou no 14 e nas revisões do 15. */
+    private static void recua(WindowContainerTransaction t, RootTaskInfo k, int lado, Rect r) {
+        if (Build.VERSION.SDK_INT == 33) {
+            int[] tipo = {new int[]{20, 11, 13}[lado]};
+            if (r == null) t.removeInsetsProvider(k.token, tipo); else t.addRectInsetsProvider(k.token, r, tipo);
+            return;
+        }
+        int tipo = lado == TOPO ? WindowInsets.Type.statusBars() : WindowInsets.Type.displayCutout();
+        if (r == null) t.removeInsetsSource(k.token, DONO, lado, tipo);
+        else poeRecuo(t, k, lado, tipo, r);
+    }
+
+    /** Cada revisão do 15 acrescentou um campo a esta chamada: usa a que existir, com o que for novo vazio. */
+    private static void poeRecuo(WindowContainerTransaction t, RootTaskInfo k, int lado, int tipo, Rect r) {
+        try {
+            for (java.lang.reflect.Method m : WindowContainerTransaction.class.getMethods()) {
+                if (!"addInsetsSource".equals(m.getName())) continue;
+                Class<?>[] p = m.getParameterTypes();
+                Object[] v = new Object[p.length];
+                Object[] certos = {k.token, DONO, lado, tipo, r};
+                for (int i = 0; i < p.length; i++) v[i] = i < certos.length ? certos[i] : p[i] == int.class ? (Object) 0 : p[i] == boolean.class ? (Object) false : null;
+                m.invoke(t, v);
+                return;
+            }
+            out("E recuo: chamada ausente");
+        } catch (Throwable e) { out("E recuo " + (e.getCause() != null ? e.getCause() : e)); } // sem respiro, mas a divisão abre
     }
 
     /** Segundo passo: quando o SystemUI já pôs a janela no lugar, tira a legenda e dá o respiro do app. */
@@ -201,19 +305,7 @@ public final class ModWm {
                 else if (i.visivel == 0) i.visivel = agora;
                 if (left > 0 && (i.visivel == 0 || agora - i.visivel < ASSENTA)) { falta.add(i); continue; }
                 foi.add(i);
-                poe(t, k, i, PAINEL);
-                t.removeInsetsProvider(k.token, LEGENDA);
-                if (i.folga <= 0) continue;
-                Rect r = i.r;
-                t.addRectInsetsProvider(k.token, new Rect(r.left, r.top, r.right, r.top + i.folga), TOPO);
-                if (r.width() > r.height()) {
-                    t.addRectInsetsProvider(k.token, new Rect(r.left, r.top, r.left + i.folga, r.bottom), ESQ);
-                    t.addRectInsetsProvider(k.token, new Rect(r.right - i.folga, r.top, r.right, r.bottom), DIR);
-                } else {
-                    // estreito, o próprio Waze já deixa margem dos lados
-                    t.removeInsetsProvider(k.token, ESQ);
-                    t.removeInsetsProvider(k.token, DIR);
-                }
+                veste(t, k, i);
             }
             if (!foi.isEmpty()) new WindowOrganizer().applyTransaction(t);
         } catch (Throwable e) { out("E assenta " + e); }
@@ -221,26 +313,49 @@ public final class ModWm {
         if (!foi.isEmpty()) { poke(60); h.postDelayed(() -> revisa(foi, mine), 250); }
     }
 
+    /** Onde cada tarefa está mesmo desenhada: "id x,y", com "x" no fim se está escondida. O 15 mudou o relatório. */
+    private static final String DESENHO = Build.VERSION.SDK_INT >= 35
+            ? "dumpsys SurfaceFlinger --frontend | awk '/^ *Layer \\[/{k=\"\"; if(match($0,/\\] Task=[0-9]+#/)) k=substr($0,RSTART+7,RLENGTH-8); next} "
+            + "k!=\"\"&&/reason=/{e=/hidden|not reachable/?\"x\":\"\"} "
+            + "k!=\"\"&&/bounds=/{a=0; b=0; if(match($0,/tx=[-0-9.]+/)) a=substr($0,RSTART+3,RLENGTH-3); if(match($0,/ty=[-0-9.]+/)) b=substr($0,RSTART+3,RLENGTH-3); "
+            + "printf \"%s %d,%d%s\\n\",k,a,b,e; k=\"\"}'"
+            : "dumpsys SurfaceFlinger | awk '/^\\+ .*\\(Task=/{n=$0} n!=\"\"&&/pos=\\(/{match(n,/Task=[0-9]+/); k=substr(n,RSTART+5,RLENGTH-5); "
+            + "match($0,/pos=\\([^)]*\\)/); print k, substr($0,RSTART+5,RLENGTH-6) (/flags=0x[0-9a-f]*[13579bdf][ ,]/?\"x\":\"\"); n=\"\"}'";
+
     /** Compara o lugar pedido com o lugar em que a janela foi mesmo desenhada (e se não ficou escondida, "x"); se o SystemUI se atrasou, refaz. */
     private static void revisa(List<Item> l, int mine) {
         if (mine != round) return;
         new Thread(() -> {
-            String s = "\t" + roda("dumpsys SurfaceFlinger | awk '/^\\+ .*\\(Task=/{n=$0} n!=\"\"&&/pos=\\(/{match(n,/Task=[0-9]+/); k=substr(n,RSTART+5,RLENGTH-5); "
-                    + "match($0,/pos=\\([^)]*\\)/); print k, substr($0,RSTART+5,RLENGTH-6) (/flags=0x[0-9a-f]*[13579bdf][ ,]/?\"x\":\"\"); n=\"\"}'") + "\t";
+            String s = "\t" + roda(DESENHO) + "\t";
             h.post(() -> {
                 if (mine != round) return;
                 try {
                     List<Item> fora = new ArrayList<>();
+                    boolean espera = false;
                     WindowContainerTransaction t = new WindowContainerTransaction();
                     for (Item i : l) {
                         RootTaskInfo k = find(i.pkg);
                         if (k == null || !k.isVisible || !s.contains("\t" + k.taskId + " ") || s.contains("\t" + k.taskId + " " + i.r.left + "," + i.r.top + "\t")) continue;
+                        fora.add(i);
+                        if (TRANSICAO) { espera |= !i.fora; i.fora = true; continue; }
                         poe(t, k, i, FREEFORM);
                         i.visivel = 0;
-                        fora.add(i);
                     }
+                    if (espera) { h.postDelayed(() -> revisa(fora, mine), 500); return; }
                     if (fora.isEmpty() || ++tentativas > 6) return;
                     out("E revisa " + s.trim());
+                    if (TRANSICAO) {
+                        // o lugar só é refeito quando o tamanho muda: encolhe 1 px e volta
+                        for (Item i : fora) {
+                            RootTaskInfo k = find(i.pkg);
+                            if (k == null) continue;
+                            if (k.getWindowingMode() != PAINEL) { veste(t, k, i); new WindowOrganizer().applyTransaction(t); }
+                            atm.resizeTask(k.taskId, new Rect(i.r.left, i.r.top, i.r.right, i.r.bottom - 1), 0);
+                            atm.resizeTask(k.taskId, i.r, 0);
+                        }
+                        h.postDelayed(() -> revisa(fora, mine), 900);
+                        return;
+                    }
                     new WindowOrganizer().applyTransaction(t);
                     h.postDelayed(() -> assenta(fora, mine, 80), ASSENTA);
                 } catch (Throwable e) { out("E revisa " + e); }
@@ -258,6 +373,14 @@ public final class ModWm {
                 RootTaskInfo k = find(i.pkg);
                 if (k == null) { if (left > 0) late(i, mine, left - 1); return; }
                 WindowContainerTransaction t = new WindowContainerTransaction();
+                if (TRANSICAO) {
+                    veste(t, k, i);
+                    new WindowOrganizer().applyTransaction(t);
+                    List<Item> novo = new ArrayList<>();
+                    novo.add(i);
+                    h.postDelayed(() -> revisa(novo, mine), 1500);
+                    return;
+                }
                 poe(t, k, i, FREEFORM);
                 new WindowOrganizer().applyTransaction(t);
                 List<Item> l = new ArrayList<>();
@@ -271,7 +394,7 @@ public final class ModWm {
     static void tocou(String pkg, long hora) {
         new Thread(() -> {
             // "dumpsys input_method" diria o mesmo, mas leva quase um segundo
-            String s = roda("dumpsys window displays 2>/dev/null | grep -E 'mCurrentFocus|InsetsSource type=ITYPE_IME'");
+            String s = roda("dumpsys window displays 2>/dev/null | grep -E 'mCurrentFocus|InsetsSource .*type=(ITYPE_IME|ime) '");
             if (!s.contains("visible=true") && !s.contains("NotificationShade")) out("T " + pkg + " " + hora);
         }).start();
     }
@@ -315,7 +438,7 @@ public final class ModWm {
         Bundle b = null;
         if (r != null) {
             b = ActivityOptions.makeBasic().setLaunchBounds(r).toBundle();
-            b.putInt("android.activity.windowingMode", FREEFORM);
+            b.putInt("android.activity.windowingMode", TRANSICAO ? PAINEL : FREEFORM);
         }
         int res = atm.startActivityAsUser(null, "com.android.shell", null, i, null, null, null, 0, 0, null, b, 0);
         if (res < 0) out("E start " + res + " " + i.getComponent());
@@ -334,7 +457,8 @@ public final class ModWm {
 
     private static RootTaskInfo find(String p) throws Exception {
         for (RootTaskInfo t : atm.getAllRootTaskInfos())
-            if (t.displayId == 0 && t.getActivityType() == STANDARD && own(t)
+            // no 14, a tarefa de um app que acabou de fechar ainda fica na lista por um instante, já sem tela nenhuma
+            if (t.displayId == 0 && t.getActivityType() == STANDARD && own(t) && (!TRANSICAO || t.topActivity != null)
                     && (p.equals(owner(t)) || p.equals(pkg(t.baseActivity)))) return t;
         return null;
     }
@@ -360,9 +484,12 @@ public final class ModWm {
 
     private static void key(int code) {
         long now = SystemClock.uptimeMillis();
-        for (int act : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP})
-            InputManager.getInstance().injectInputEvent(new KeyEvent(now, now, act, code, 0, 0,
-                    KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD), 0);
+        for (int act : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
+            KeyEvent e = new KeyEvent(now, now, act, code, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD);
+            // do 14 em diante o InputManager só existe dentro de um app
+            if (Build.VERSION.SDK_INT >= 34) InputManagerGlobal.getInstance().injectInputEvent(e, 0);
+            else InputManager.getInstance().injectInputEvent(e, 0);
+        }
     }
 
     private static void shell(String s) {

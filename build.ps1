@@ -77,7 +77,7 @@ if ($Porta -ne 5555) {
     $srcFiles = @($srcFiles | Where-Object { $_ -ne $orig }) + "$buildDir\teste\AdbLocal.java"
 }
 $srcFiles += @(Get-ChildItem "$buildDir\gen" -Recurse -Filter "*.java" | ForEach-Object { $_.FullName })
-# stubs\ = assinaturas ocultas do Android 13 usadas pelo motor (wm\ModWm); compilam mas NAO entram no APK
+# stubs\ = assinaturas ocultas do Android 13, 14 e 15 usadas pelo motor (wm\ModWm); compilam mas NAO entram no APK
 New-Item -ItemType Directory -Force -Path "$buildDir\stubs" | Out-Null
 $stubFiles = @(Get-ChildItem "$projDir\stubs" -Recurse -Filter "*.java" | ForEach-Object { $_.FullName })
 & $javac --release 11 -nowarn -encoding UTF-8 -cp $androidJar -d "$buildDir\stubs" @stubFiles

@@ -1,6 +1,6 @@
 # MOD Mizin (não oficial): como instalar
 
-Tela inicial de carro, barra lateral, até 3 apps na mesma tela e tela de abertura para boxes Carlinkit com Android 13.
+Tela inicial de carro, barra lateral, até 3 apps na mesma tela e tela de abertura para boxes Carlinkit com Android 13, 14 ou 15.
 Feito por hobby, só para boxes Carlinkit. Não é um produto da Carlinkit nem tem autorização dela.
 
 **Versão de teste, por sua conta e risco.** O autor não se responsabiliza por nenhum dano ao equipamento, perda de dados ou de garantia.
@@ -9,8 +9,9 @@ Feito por hobby, só para boxes Carlinkit. Não é um produto da Carlinkit nem t
 |---|---|
 | SDM660 | Testado em emulador; falta a instalação limpa numa box |
 | SM6225 | Deve funcionar; falta testar numa box. "Mais velocidade" fica desligado |
-| Outros, com Android 13 | O app tenta; se a box não liberar o acesso, nada muda |
-| Android 11, 12, 14, 15 | Ainda não. O app avisa e não altera nada |
+| Outros | O app tenta; se a box não liberar o acesso, nada muda |
+| Android 14 e 15 | **Experimental:** passou no emulador; falta testar numa box |
+| Android 11, 12, 16 | Ainda não. O app avisa e não altera nada |
 
 ## Instalar
 
@@ -27,6 +28,11 @@ Até esse último toque, nada muda na box.
 - Barra entre os apps: arraste para mudar o tamanho.
 - Segurar o dedo num app, na tela Apps: fixar na barra ou tirar.
 - Central, **Fundo da tela inicial**: Estrada, oito fotos prontas ou uma foto sua.
+- Central, **Temperatura na barra**: vem desligada. Ligada, a box envia a região aproximada (uns 10 km) ao [Open-Meteo.com](https://open-meteo.com/) para saber a temperatura.
+
+## Atualizar
+
+Instale o `ModMizin.apk` novo por cima do antigo, do mesmo jeito. Os seus ajustes ficam.
 
 ## Remover
 

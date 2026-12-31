@@ -46,10 +46,10 @@ Nos dois, os núcleos rápidos ficam travados em até 1,96 GHz: perto de 2,2 GHz
 | Aparecer sobre outros apps | Barra lateral e tela de abertura |
 | Acesso ao uso | Saber qual app está na frente |
 | Acesso às notificações | O Android só mostra a música em reprodução a quem tem esse acesso. O app não lê nem guarda notificações |
-| Internet e estado da rede | Falar com o `adbd` da própria box e mostrar o sinal |
+| Internet e estado da rede | Falar com o `adbd` da própria box, mostrar o sinal e, se você ligar, buscar a temperatura |
 | Início automático | Abrir junto com a box |
 
-O MOD não tem servidor, anúncio nem coleta de dados.
+O MOD não tem servidor, anúncio nem coleta de dados. Se você ligar **Temperatura na barra**, a box envia a posição arredondada (uns 10 km) ao [Open-Meteo.com](https://open-meteo.com/en/terms), a cada 15 minutos, para saber a temperatura. Vem desligada.
 
 ## Onde está cada coisa
 
@@ -57,7 +57,7 @@ O MOD não tem servidor, anúncio nem coleta de dados.
 |---|---|
 | `PrimeiroUso` | Aviso, os três passos e "Ligar o MOD" |
 | `MainActivity`, `Sobre` | Início, Apps, Central e Aparência |
-| `Lateral`, `Sinais` | Barra lateral, Wi-Fi e sinal |
+| `Lateral`, `Espelho`, `Sinais` | Barra lateral, Wi-Fi e sinal |
 | `Paineis` | Divisão de dois ou três apps |
 | `Motor`, `AdbLocal`, `wm/ModWm`, `wm/Toque` | Acesso e motor de janelas |
 | `wm/Desfaz` | Guarda e devolve os ajustes |
@@ -65,5 +65,6 @@ O MOD não tem servidor, anúncio nem coleta de dados.
 | `Caixa` | O que a box é e o que já foi testado |
 | `Desempenho` | Velocidade e calor |
 | `Desenho`, `Foto`, `Marca`, `Luz`, `Tela` | Fundos, logo, dia e noite, tamanho |
+| `Clima` | Temperatura do lugar, pelo Open-Meteo.com |
 | `Rede` | Reabre o Waze que nasceu sem internet |
-| `stubs/` | Assinaturas internas do Android 13: compilam, mas não entram no APK |
+| `stubs/` | Assinaturas internas do Android 13, 14 e 15: compilam, mas não entram no APK |

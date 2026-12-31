@@ -43,6 +43,7 @@ public class Lateral extends Service {
     private WindowManager wm;
     private LinearLayout barra, apps;
     private TextView relogio;
+    private Sinais sinais;
     private View menu;
     private String desenho = "", tamanho = "";
     private final Map<String, View> marcas = new HashMap<>();
@@ -50,6 +51,12 @@ public class Lateral extends Service {
     private final Runnable muda = this::atualiza;
     private int minutos;
     private static Lateral eu;
+
+    /** Cópias da barra nas telas do MOD ({@link Espelho}). */
+    static final Set<View> ESPELHOS = Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** A barra, se estiver à vista. */
+    static View barra() { return montada() && eu.barra.getVisibility() == View.VISIBLE ? eu.barra : null; }
 
     static boolean montada() { return eu != null && eu.barra != null; }
 
@@ -66,7 +73,8 @@ public class Lateral extends Service {
     private final Runnable tique = new Runnable() {
         @Override public void run() {
             atualiza();
-            if (++minutos % 60 == 0) Luz.posicao(Lateral.this);
+            if (++minutos % (Clima.ligado(Lateral.this) ? 10 : 60) == 0) Luz.posicao(Lateral.this);
+            Clima.confere(Lateral.this);
             Luz.confere(Lateral.this);
             Desempenho.trava(Lateral.this);
             Tela.ajusta(Lateral.this);
@@ -100,6 +108,8 @@ public class Lateral extends Service {
     /** Ajustes do Android que a divisão precisa. Todos voltam atrás com "settings delete" / "setprop". */
     private void prepara() {
         Motor m = Motor.get(this);
+        if (Mod.inicioPendente(this)) m.shell("cmd package set-home-activity com.modmizin/.MainActivity",
+                r -> h.postDelayed(() -> Mod.inicioGravado(this), 20000));
         m.shell("settings put global enable_freeform_support 1; settings put global force_resizable_activities 1; "
                 + "setprop persist.wm.debug.caption_on_shell true; "
                 + "cmd notification allow_listener com.modmizin/com.modmizin.Midia; "
@@ -164,8 +174,9 @@ public class Lateral extends Service {
     private void atualiza() {
         if (barra == null) return;
         List<String> l = lista();
-        String novo = l + "|" + Luz.noite(this);
+        String novo = l + "|" + Luz.noite(this) + "|" + Sinais.altura(this);
         if (!novo.equals(desenho)) { desenho = novo; pinta(l); }
+        sinais.diz();
         relogio.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
         Mod.Tema t = Mod.tema(this);
         Paineis p = Paineis.get(this);
@@ -178,6 +189,7 @@ public class Lateral extends Service {
             int w = Mod.dp(this, i == 0 ? 40 : 14);
             if (q.width != w) { q.width = w; v.setLayoutParams(q); }
         }
+        barra.post(() -> { for (View v : ESPELHOS) v.invalidate(); });
     }
 
     private void pinta(List<String> l) {
@@ -190,7 +202,8 @@ public class Lateral extends Service {
         relogio.setGravity(Gravity.CENTER);
         relogio.setFontFeatureSettings("tnum");
         barra.addView(relogio, new LinearLayout.LayoutParams(-1, -2));
-        barra.addView(new Sinais(this, t.fg), new LinearLayout.LayoutParams(-1, Mod.dp(this, 30)));
+        sinais = new Sinais(this, t.fg, t.noite ? 0xFFF0B45A : 0xFFC77700, t.mut);
+        barra.addView(sinais, new LinearLayout.LayoutParams(-1, Mod.dp(this, Sinais.altura(this))));
         apps = Mod.coluna(this);
         apps.setGravity(Gravity.CENTER);
         for (String pkg : l) {
@@ -206,7 +219,7 @@ public class Lateral extends Service {
             b.setBackground(Mod.toque(this, 0, 18));
             b.setContentDescription(Mod.nome(this, pkg));
             b.setOnClickListener(v -> { fechaMenu(); Paineis.get(this).toque(pkg); });
-            apps.addView(b, new LinearLayout.LayoutParams(Mod.dp(this, 76), Mod.dp(this, 84)));
+            apps.addView(b, new LinearLayout.LayoutParams(Mod.dp(this, 76), Mod.dp(this, vao(l.size()))));
         }
         barra.addView(apps, new LinearLayout.LayoutParams(-1, 0, 1));
         botao(R.drawable.i_back, "Voltar", t, v -> Paineis.get(this).volta());
@@ -282,10 +295,14 @@ public class Lateral extends Service {
     }
 
     /** Quantos ícones cabem entre o relógio e os quatro botões, para nenhum ficar cortado numa tela baixa. */
-    private int lugares() {
-        int livre = Math.round(Tela.real(this).heightPixels / getResources().getDisplayMetrics().density) - 36 - 36 - 30 - 4 * 68;
-        return Math.max(2, Math.min(6, livre / 84));
+    private int lugares() { return Math.max(2, Math.min(6, livre() / 80)); }
+
+    private int livre() {
+        return Math.round(Tela.real(this).heightPixels / getResources().getDisplayMetrics().density) - 36 - 36 - Sinais.altura(this) - 4 * 68;
     }
+
+    /** Altura de cada ícone em dp: 84, ou um pouco menos quando a tela é baixa. */
+    private int vao(int quantos) { return Math.max(72, Math.min(84, livre() / Math.max(1, quantos))); }
 
     /** Fixados primeiro (não mudam de lugar) e, no espaço que sobra, os usados há pouco. */
     private List<String> lista() {

@@ -1,5 +1,6 @@
 package com.modmizin;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -10,6 +11,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -55,6 +57,25 @@ final class Mod {
 
     /** A pessoa já passou pelo primeiro uso. Antes disso o app não muda nada na box. */
     static boolean ativo(Context c) { return Desenho.sp(c).getBoolean("ativo", false); }
+
+    /**
+     * Liga as telas iniciais do MOD, se ainda não estiverem ligadas. O Android só grava isso uns 10 s depois, e no carro a
+     * energia cai sem aviso: aqui pede para gravar na hora (Android 12 em diante) e, se ainda assim faltar, religa ao iniciar.
+     */
+    static void telas(Context c) {
+        PackageManager pm = c.getPackageManager();
+        int modo = PackageManager.DONT_KILL_APP | (Build.VERSION.SDK_INT >= 31 ? PackageManager.SYNCHRONOUS : 0);
+        for (Class<?> k : new Class<?>[]{MainActivity.class, Carrega.class}) {
+            ComponentName n = new ComponentName(c, k);
+            if (pm.getComponentEnabledSetting(n) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) continue;
+            Desenho.sp(c).edit().putBoolean("inicio_pendente", true).commit();
+            pm.setComponentEnabledSetting(n, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, modo);
+        }
+    }
+
+    /** A escolha da tela inicial também leva uns 10 s para ir ao disco: até lá fica pendente e é refeita ao iniciar. */
+    static boolean inicioPendente(Context c) { return Desenho.sp(c).getBoolean("inicio_pendente", false); }
+    static void inicioGravado(Context c) { Desenho.sp(c).edit().remove("inicio_pendente").apply(); }
 
     static final String[] NAVEGACAO = {WAZE, MAPS}, MUSICA = {SPOTIFY, "com.google.android.apps.youtube.music", "deezer.android.app", "com.amazon.mp3"};
 

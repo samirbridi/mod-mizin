@@ -2,6 +2,8 @@ package com.modmizin.wm;
 
 import android.graphics.Rect;
 import android.hardware.input.InputManager;
+import android.hardware.input.InputManagerGlobal;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.InputEvent;
@@ -45,7 +47,8 @@ final class Toque extends InputEventReceiver {
                 l.add(a);
             }
             if (!l.isEmpty() && eu == null) {
-                monitor = InputManager.getInstance().monitorGestureInput("ModToque", 0);
+                monitor = Build.VERSION.SDK_INT >= 34 ? InputManagerGlobal.getInstance().monitorGestureInput("ModToque", 0)
+                        : InputManager.getInstance().monitorGestureInput("ModToque", 0);
                 eu = new Toque(monitor);
             }
         } catch (Throwable e) {
