@@ -7,7 +7,7 @@ As imagens são da versão 0.3.1, num simulador com Android 13 e tela de 1920×9
 numa box de verdade. Na Central, temperatura e velocidade aparecem com um traço porque o simulador não informa
 esses valores. As músicas são arquivos de exemplo.
 
-Em vídeo: [passeio pelo painel](videos/mod-mizin-passeio.mp4) e [primeira vez](videos/mod-mizin-primeira-vez.mp4), ou direto no [site](https://carlinkitmod.samir-13b.workers.dev/).
+Em vídeo: [passeio pelo painel](videos/mod-mizin-passeio.mp4) e [primeira vez](videos/mod-mizin-primeira-vez.mp4), ou direto no [site](https://carlinkitmod.pages.dev/).
 
 ## Início
 
