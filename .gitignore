@@ -1,0 +1,10 @@
+saida/
+chave/
+*.jks
+*.keystore
+*senha*.txt
+*.apk
+*.idsig
+__pycache__/
+.idea/
+.vscode/

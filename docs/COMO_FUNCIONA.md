@@ -1,0 +1,69 @@
+# Como funciona por dentro
+
+## As duas partes
+
+1. **O app** (`com.modmizin`): tela inicial, barra lateral, Central e abertura. É um app comum.
+2. **O motor** (`com.modmizin.wm.ModWm`): organiza as janelas. É o mesmo APK, iniciado fora do app com `app_process`, como root. Conversa com o app só pela entrada e saída padrão; quando o app fecha, ele sai.
+
+## O acesso
+
+Nas boxes Carlinkit analisadas, o `adbd` roda como root e não pede chave. O app fala com ele por dentro da box (`127.0.0.1:5555`, em `AdbLocal.java`). `Motor.religaAdb` tenta, nesta ordem:
+
+1. ligar o `adbd` ouvindo só o lado de dentro (`service.adb.listen_addrs=tcp:localhost:5555`);
+2. se não pegar, usar `service.adb.tcp.port=5555`, com uma regra de `iptables` que barra o que vem da rede.
+
+Nada disso sobrevive a um reinício; é refeito a cada partida. Durante a instalação, se não houver acesso em 40 segundos, o app desiste e a box fica como estava.
+
+> **Segurança:** quem alcança essa porta controla a box, sem senha. A chave **Acesso técnico** da Central abre a porta para a rede e vem desligada. Use só durante uma manutenção, em rede de confiança.
+
+## O que muda na box
+
+| Mudança | Como volta |
+|---|---|
+| Tela inicial padrão | Ao remover |
+| Janelas livres e apps redimensionáveis (`settings global`) | Valor de antes |
+| Densidade da tela, para caber sempre a mesma área | Valor de antes |
+| Espaço para a barra, topo de 1 px e botões das janelas (ajustes de recurso) | Desativados |
+| Bolinha flutuante de fábrica (`com.sd.ball`) desativada | Reativada |
+| `persist.vendor.launcher.select`, `captive_portal_mode` e modo noturno | Valor de antes |
+
+Os valores de antes ficam em `/data/local/tmp/modmizin.antes` (`wm/Desfaz.java`). O botão **Remover o MOD** desinstala primeiro e devolve depois. Numa desinstalação comum, o motor percebe que o app sumiu e faz o mesmo. A partição do sistema nunca é alterada.
+
+## Velocidade
+
+Só no **SDM660**, onde foi medido. Nos outros o app não mexe na CPU. São dois perfis, na Central:
+
+- **Frio**, o padrão: limite de calor da placa em 50 °C, como de fábrica.
+- **Rápido:** o limite sobe para 65 °C, então **a box trabalha mais quente**. O teto cai de 1,96 para 1,75 GHz com a placa em 62 °C ou o chip em 88 °C, e o perfil volta a Frio sozinho se a box cair.
+
+Nos dois, os núcleos rápidos ficam travados em até 1,96 GHz: perto de 2,2 GHz a box do autor reiniciou. Tudo é escrito em `/sys` e volta ao de fábrica a cada boot. O controle de calor do kernel continua ligado, com esses limites.
+
+## Permissões
+
+| Permissão | Para quê |
+|---|---|
+| Ver os apps instalados | Montar a lista e os atalhos |
+| Aparecer sobre outros apps | Barra lateral e tela de abertura |
+| Acesso ao uso | Saber qual app está na frente |
+| Acesso às notificações | O Android só mostra a música em reprodução a quem tem esse acesso. O app não lê nem guarda notificações |
+| Internet e estado da rede | Falar com o `adbd` da própria box e mostrar o sinal |
+| Início automático | Abrir junto com a box |
+
+O MOD não tem servidor, anúncio nem coleta de dados.
+
+## Onde está cada coisa
+
+| Arquivo | Papel |
+|---|---|
+| `PrimeiroUso` | Aviso, os três passos e "Ligar o MOD" |
+| `MainActivity`, `Sobre` | Início, Apps, Central e Aparência |
+| `Lateral`, `Sinais` | Barra lateral, Wi-Fi e sinal |
+| `Paineis` | Divisão de dois ou três apps |
+| `Motor`, `AdbLocal`, `wm/ModWm`, `wm/Toque` | Acesso e motor de janelas |
+| `wm/Desfaz` | Guarda e devolve os ajustes |
+| `Arranque`, `Carrega`, `Carregamento` | Partida e tela de abertura |
+| `Caixa` | O que a box é e o que já foi testado |
+| `Desempenho` | Velocidade e calor |
+| `Desenho`, `Foto`, `Marca`, `Luz`, `Tela` | Fundos, logo, dia e noite, tamanho |
+| `Rede` | Reabre o Waze que nasceu sem internet |
+| `stubs/` | Assinaturas internas do Android 13: compilam, mas não entram no APK |

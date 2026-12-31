@@ -1,0 +1,1 @@
+package android.app; public abstract class TaskStackListener extends ITaskStackListener.Stub { public TaskStackListener(){} public void onTaskStackChanged() throws android.os.RemoteException {} public void onTaskFocusChanged(int id, boolean f) throws android.os.RemoteException {} }

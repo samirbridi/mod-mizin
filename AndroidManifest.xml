@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.modmizin"
+    android:versionCode="4"
+    android:versionName="0.3.1">
+
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
+
+    <!-- Required on Android 11+ (API 30+) to list all launchable apps in the drawer -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Persistent floating left sidebar (recent 6 apps + fixed Split-Screen shortcut) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- Show live Wi-Fi IP for wireless ADB inside Painel Smart -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+
+    <application
+        android:label="MOD Mizin"
+        android:icon="@drawable/ic_launcher"
+        android:theme="@style/ModTheme"
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:supportsRtl="false">
+
+        <!-- O icone do app: primeiro uso e, depois dele, atalho para o Inicio. As telas iniciais nascem desativadas e so sao
+             ligadas no fim do primeiro uso -->
+        <activity
+            android:name=".PrimeiroUso"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.modmizin.primeiro"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/ModTheme.Primeiro"
+            android:windowSoftInputMode="adjustPan|stateHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:clearTaskOnLaunch="true"
+            android:stateNotNeeded="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden">
+            <!-- A ROM (ResolveIntentHelper) ignora a prioridade e fica com a ultima da lista que for do pacote escolhido:
+                 por isso o Inicio precisa vir depois de .Carrega, ou seja, com prioridade menor -->
+            <intent-filter android:priority="-10">
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Tela de carregamento: a unica nossa que existe antes de o Android liberar os dados; vence a de fabrica (-1000) -->
+        <activity
+            android:name=".Carrega"
+            android:enabled="false"
+            android:directBootAware="true"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/ModTheme.Carrega"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- As mesmas telas, por cima da divisao: translucida para o Android nao parar os apps que estao atras -->
+        <activity
+            android:name=".Sobre"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.modmizin.sobre"
+            android:excludeFromRecents="true"
+            android:theme="@style/ModTheme.Sobre"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|keyboard|keyboardHidden" />
+
+        <service
+            android:name=".Lateral"
+            android:exported="false" />
+
+        <!-- So para saber qual musica esta tocando (exigencia do Android para ler sessoes de midia) -->
+        <service
+            android:name=".Midia"
+            android:exported="true"
+            android:label="MOD Mizin: música tocando"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <receiver android:name=".Arranque" android:exported="true">
+            <intent-filter android:priority="999">
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

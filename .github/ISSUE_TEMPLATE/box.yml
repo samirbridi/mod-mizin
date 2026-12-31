@@ -1,0 +1,35 @@
+name: Testei numa box
+description: Conte se funcionou ou não. É o que mais ajuda o projeto agora.
+title: "[box] "
+labels: [box]
+body:
+  - type: input
+    id: modelo
+    attributes: {label: Modelo da box, placeholder: "Carlinkit SC218"}
+    validations: {required: true}
+  - type: input
+    id: processador
+    attributes: {label: Processador, description: Aparece no passo 1 do app, placeholder: "SDM660 ou SM6225"}
+    validations: {required: true}
+  - type: input
+    id: android
+    attributes: {label: Versão do Android e versão do MOD}
+    validations: {required: true}
+  - type: input
+    id: tela
+    attributes: {label: Carro e tamanho da tela, description: O tamanho aparece no passo 1 do app}
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: O que funcionou
+      options:
+        - label: Ligar o MOD
+        - label: Barra lateral sem cobrir os outros apps
+        - label: Dois ou três apps na mesma tela
+        - label: Tela de abertura ao ligar a box
+        - label: CarPlay ou Android Auto continua funcionando
+        - label: Remover o MOD e voltar ao que era
+  - type: textarea
+    id: relato
+    attributes: {label: O que aconteceu, description: "Fotos ajudam. Não publique placa, endereço, senha de Wi-Fi nem número de série."}
+    validations: {required: true}
