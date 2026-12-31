@@ -2,7 +2,9 @@
 
 Tela inicial de carro para boxes **Carlinkit com Android 13**: barra lateral fixa, até três apps na mesma tela, modo dia e noite, fundos e tela de abertura.
 
-![Telas do MOD Mizin](docs/telas.jpg)
+[![Passeio em vídeo pelo MOD Mizin](docs/videos/passeio.jpg)](https://carlinkitmod.samir-13b.workers.dev/)
+
+**[Site com vídeos e telas](https://carlinkitmod.samir-13b.workers.dev/)** · Vídeos para baixar: [passeio pelo painel](docs/videos/mod-mizin-passeio.mp4) e [primeira vez](docs/videos/mod-mizin-primeira-vez.mp4) · [Todas as telas](docs/TELAS.md)
 
 > **Feito por hobby.** Não é um produto da Carlinkit nem tem autorização dela.
 >
@@ -23,7 +25,7 @@ A v0.3.1 foi testada **só em emulador**. O mesmo motor de janelas roda na box d
 
 - **Tela inicial** com relógio, destino, música e atalhos para abrir dois ou três apps juntos.
 - **Barra lateral** sempre à mão, com os seus apps, Voltar, Início, divisão e Central.
-- **Até três apps na mesma tela.** Um toque no app menor troca de lugar com o maior; arraste a barra entre eles para mudar o tamanho.
+- **Até três apps na mesma tela.** Um toque no app menor, ou no ícone dele na barra, troca de lugar com o maior; arraste a barra entre eles para mudar o tamanho.
 - **Dia e noite** pela altura do sol, ou fixo.
 - **Dez fundos**, contando uma foto sua, e **tela de abertura** com o que falta para a box ficar pronta.
 - **Remoção limpa:** guarda como a box estava e devolve ao sair. O sistema original não é alterado.
