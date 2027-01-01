@@ -1,6 +1,6 @@
 # O que mudou
 
-## 0.7.0 (em teste)
+## 0.7.0 (2027-01-01)
 - **Controle da TV com um toque no vídeo.** Com o vídeo em tela cheia, tocar nele abre o controle; outro toque fecha. Nas listas e nos botões do app, o toque continua sendo só do app. O botão na barra lateral segue igual.
 - O primeiro botão do controle vale na hora. Antes, logo depois de um toque na tela, ele podia só mostrar o que estava selecionado.
 - Com dois apps de TV na tela, o controle comanda o último em que você tocou.

@@ -12,7 +12,7 @@ Tela inicial de carro para boxes **Carlinkit com Android 13, 14 ou 15**: barra l
 
 ## Situação: versão de teste
 
-A v0.6.0 foi testada **só em emulador**, com Android 13, 14 e 15. O mesmo motor de janelas roda na box do autor (SC218, SDM660) numa versão particular, mas este app ainda não foi instalado numa box de fábrica. Se você testar, [conte como foi](../../issues/new/choose): é o que mais ajuda agora.
+A v0.7.0 foi testada **só em emulador**, com Android 13, 14 e 15. O mesmo motor de janelas roda na box do autor (SC218, SDM660) numa versão particular, mas este app ainda não foi instalado numa box de fábrica. Se você testar, [conte como foi](../../issues/new/choose): é o que mais ajuda agora.
 
 | Box | Situação |
 |---|---|
