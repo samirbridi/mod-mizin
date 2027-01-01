@@ -57,7 +57,8 @@ final class Controle {
     private static WindowManager.LayoutParams lugar(Context c, Rect r) {
         int lado = Mod.dp(c, 3 * BOTAO + 4 * VAO + 8), m = Mod.dp(c, 12);
         int y = r.top + Math.max(m, (r.height() - lado) / 2 - Mod.dp(c, 90));
-        return Paineis.lp(r.left + m, y, lado, lado);
+        // aberto por fora do painel, o app ocupa a tela inteira e passa por baixo da barra lateral
+        return Paineis.lp(Math.max(r.left, Mod.dp(c, Mod.RAIL_DP)) + m, y, lado, lado);
     }
 
     private static void abre(Context c) {
