@@ -1,6 +1,6 @@
 # O que mudou
 
-## 0.6.0 (em teste)
+## 0.6.0 (2027-01-01)
 - Os apps voltam ao tamanho normal da box. Só a tela inicial e a barra lateral do MOD continuam menores. Quem atualiza não precisa fazer nada.
 - Apps de TV e de vídeo passam a caber no espaço deles, sem cortar o lado direito nem a parte de baixo.
 - **Controle da TV:** com um app de TV aberto, a barra ganha um botão que mostra setas, OK, menu e voltar na tela. É o que faltava para avançar, trocar legenda e idioma nesses apps.
