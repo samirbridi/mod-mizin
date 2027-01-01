@@ -4,10 +4,12 @@ import android.content.Context;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -17,7 +19,8 @@ import java.util.Map;
 
 /**
  * Controle remoto na tela. Os apps feitos para TV ignoram o toque durante o vídeo: linha do tempo, legenda e idioma só abrem
- * com as teclas do controle. Aparece pelo botão da barra lateral, que só existe com um app de TV à vista, e some sozinho.
+ * com as teclas do controle. Aparece com um toque no vídeo ou pelo botão da barra lateral, que só existe com um app de TV à
+ * vista, e some sozinho ou com outro toque no vídeo.
  */
 final class Controle {
     private static final long SOME = 12000, SEGURA = 420, REPETE = 130;
@@ -26,6 +29,9 @@ final class Controle {
     private static final Handler h = new Handler(Looper.getMainLooper());
     private static final Runnable SAI = Controle::fecha;
     private static View painel;
+    /** Onde o controle está, ou estava ao fechar. */
+    private static Rect area = new Rect();
+    private static long fechou;
 
     private Controle() { }
 
@@ -37,10 +43,30 @@ final class Controle {
 
     static void alterna(Context c) { if (painel != null) fecha(); else abre(c); }
 
+    /** Toque no vídeo. O mesmo toque também chega aqui quando é num botão do controle ou na barra lateral: aí não conta. */
+    static void toque(Context c, String pkg, int x, int y) {
+        if (x < Mod.dp(c, Mod.RAIL_DP)) return;
+        if (painel != null) area = area();
+        // o aviso do toque no X chega logo depois de o controle fechar
+        if ((painel != null || SystemClock.uptimeMillis() - fechou < 700) && area.contains(x, y)) return;
+        boolean outro = Paineis.get(c).tv() == null || !pkg.equals(Paineis.get(c).tv().pkg);
+        Paineis.get(c).tvTocado(pkg);
+        if (painel == null) abre(c); else if (!outro) fecha();
+    }
+
     static void fecha() {
         h.removeCallbacksAndMessages(null);
+        if (painel != null) {
+            area = area();
+            fechou = SystemClock.uptimeMillis();
+        }
         if (painel != null) try { gerente(painel.getContext()).removeView(painel); } catch (Exception ignored) { }
         painel = null;
+    }
+
+    private static Rect area() {
+        WindowManager.LayoutParams p = (WindowManager.LayoutParams) painel.getLayoutParams();
+        return new Rect(p.x, p.y, p.x + p.width, p.y + p.height);
     }
 
     /** O app de TV saiu ou mudou de lugar. */
@@ -73,6 +99,7 @@ final class Controle {
                 seta(c, t, "Para a direita", 90, KeyEvent.KEYCODE_DPAD_RIGHT));
         linha(c, v, icone(c, t, R.drawable.i_back, "Voltar", KeyEvent.KEYCODE_BACK), seta(c, t, "Para baixo", 180, KeyEvent.KEYCODE_DPAD_DOWN),
                 icone(c, t, R.drawable.i_toca, "Tocar ou pausar", KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+        v.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS); // as teclas são do app: nada aqui aparece "selecionado"
         gerente(c).addView(v, lugar(c, a.r));
         painel = v;
         h.postDelayed(SAI, SOME);

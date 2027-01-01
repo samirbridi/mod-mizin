@@ -146,6 +146,7 @@ final class Motor {
                             pronto = foi = true;
                             for (String f : fila) escreve(f);
                             fila.clear();
+                            escreve(toques);
                             escreve("Q");
                         });
                         tela.post(() -> {
@@ -248,6 +249,16 @@ final class Motor {
         });
     }
 
+    /** Linha "T" em vigor; um motor novo a recebe ao ligar. */
+    private String toques = "T";
+
+    void toques(String s) {
+        escrita.post(() -> {
+            toques = s;
+            if (pronto && saida != null) escreve(s);
+        });
+    }
+
     void shell(String cmd, Consumer<String> volta) {
         int id = ++seq;
         if (volta != null) esperas.put(id, volta);
@@ -270,6 +281,9 @@ final class Motor {
                 l.add(t);
             }
             if (ouvinte != null) ouvinte.accept(l);
+        } else if (s.startsWith("T ")) {
+            String[] f = s.split(" ");
+            if (c.getSystemService(UserManager.class).isUserUnlocked()) Controle.toque(c, f[1], Integer.parseInt(f[2]), Integer.parseInt(f[3]));
         } else if (s.startsWith("V ")) {
             // antes de o Android liberar os dados não há painéis
             if (c.getSystemService(UserManager.class).isUserUnlocked()) Paineis.get(c).raiz(s.substring(2).trim());

@@ -177,6 +177,7 @@ public class Lateral extends Service {
         barra = Mod.coluna(this);
         barra.setGravity(Gravity.CENTER_HORIZONTAL);
         if (Carregamento.visivel()) barra.setVisibility(View.INVISIBLE);
+        barra.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS); // as teclas são do app: nada aqui aparece "selecionado"
         wm.addView(barra, lp(Mod.dp(this, Mod.RAIL_DP), ViewGroup.LayoutParams.MATCH_PARENT));
         eu = this;
         atualiza();
@@ -291,6 +292,7 @@ public class Lateral extends Service {
         q.gravity = Gravity.BOTTOM | Gravity.LEFT;
         q.x = Mod.dp(this, Mod.RAIL_DP + 14);
         q.y = Mod.dp(this, 20);
+        m.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         wm.addView(m, q);
         menu = m;
     }

@@ -28,7 +28,7 @@ A v0.6.0 foi testada **só em emulador**, com Android 13, 14 e 15. O mesmo motor
 - **Barra lateral** sempre à mão, com os seus apps, Voltar, Início, divisão e Central.
 - **Até três apps na mesma tela.** O toque na tela é sempre do app. O ícone na barra lateral leva um app menor para o lugar do maior; tocar de novo põe em tela cheia. Arraste a divisória para mudar o tamanho.
 - **Apps no tamanho normal da box.** Só a tela inicial e a barra lateral são menores.
-- **Controle de TV na tela**, para apps que só obedecem a controle remoto: pausar, avançar, legenda e idioma.
+- **Controle de TV na tela**, com um toque no vídeo, para apps que só obedecem a controle remoto: pausar, avançar, legenda e idioma.
 - **Tipo de rede e temperatura** na barra. A temperatura é opcional, com dados do [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 - **Dia e noite** pela altura do sol, ou fixo.
 - **Dez fundos**, contando uma foto sua, e **tela de abertura** com o que falta para a box ficar pronta.

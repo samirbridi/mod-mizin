@@ -57,6 +57,9 @@ final class Paineis {
     private long mudou, voltei;
     /** App de TV à vista, se houver: o que o controle na tela comanda. */
     private Motor.Tarefa tv;
+    /** Com dois apps de TV à vista, o último que foi tocado. */
+    private String tvTocado;
+    private String toques = "T";
     /** Último toque no Voltar. */
     static long tecla;
 
@@ -292,19 +295,35 @@ final class Paineis {
         @Override public void run() { Motor.get(c).manda("Q"); }
     };
 
+    private List<Motor.Tarefa> ultimas = new ArrayList<>();
+
+    /** O controle passa a comandar este app de TV. */
+    void tvTocado(String pkg) {
+        if (pkg.equals(tvTocado)) return;
+        tvTocado = pkg;
+        achaTv(ultimas);
+    }
+
     private void achaTv(List<Motor.Tarefa> l) {
         Motor.Tarefa a = null;
+        StringBuilder z = new StringBuilder("T");
         List<Rect> antes = new ArrayList<>();
         for (Motor.Tarefa t : l) {
             if (!t.visivel) continue;
             if (t.tipo != 1 || t.pkg.equals(c.getPackageName())) break;
             boolean coberta = false;
             for (Rect r : antes) coberta |= r.contains(t.r);
-            if (!coberta && Controle.deTv(c, t.pkg)) { a = t; break; }
+            if (!coberta && Controle.deTv(c, t.pkg)) {
+                if (a == null || t.pkg.equals(tvTocado)) a = t;
+                z.append(z.length() == 1 ? ' ' : '\t').append(t.pkg).append(';').append(t.r.left).append(';').append(t.r.top)
+                        .append(';').append(t.r.right).append(';').append(t.r.bottom);
+            }
             antes.add(t.r);
         }
         boolean mudou = a == null ? tv != null : tv == null || !a.pkg.equals(tv.pkg) || !a.r.equals(tv.r);
         tv = a;
+        ultimas = l;
+        if (!z.toString().equals(toques)) Motor.get(c).toques(toques = z.toString());
         if (mudou) { Controle.confere(c); Mod.avisa(); }
     }
 

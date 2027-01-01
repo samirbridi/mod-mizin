@@ -26,6 +26,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
@@ -97,7 +98,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        FrameLayout raiz = new FrameLayout(this);
+        raiz = new FrameLayout(this);
         fundo = new ImageView(this);
         fundo.setScaleType(ImageView.ScaleType.CENTER_CROP);
         raiz.addView(fundo, -1, -1);
@@ -167,9 +168,28 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    private FrameLayout raiz;
+
+    /** O controle da TV tira o Android do modo de toque: sem isto, a tela inicial voltava com um item "selecionado". */
+    private void semSelecao() {
+        raiz.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        View f = getCurrentFocus();
+        if (f != null) f.clearFocus();
+    }
+
+    /** Quem usa teclas ou o botão giratório do carro continua podendo andar pela tela. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (k >= KeyEvent.KEYCODE_DPAD_UP && k <= KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_TAB)
+            raiz.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        return super.dispatchKeyEvent(e);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        semSelecao();
         Midia.ouvinte = this::musica;
         Midia.liga(this);
         h.removeCallbacks(tique);

@@ -37,6 +37,8 @@ Os apps usam a densidade normal da box. As telas e a barra do MOD têm escala pr
 
 Apps feitos para TV ignoram o toque durante o vídeo e só obedecem a teclas de controle remoto. Quando um deles está à vista, a barra ganha o botão **Controle da TV** (`Controle`), e o motor entrega a tecla ao app certo mesmo que o último toque tenha sido no app ao lado.
 
+Um toque no vídeo também abre o controle (`wm/Toque`). O motor observa o toque sem segurá-lo, só enquanto há um app de TV à vista, e lê a estrutura da tela do app (o mesmo que `dumpsys activity`) para saber se o vídeo ocupa o espaço todo e se o dedo não caiu num botão. Nada disso é guardado nem sai da box. Depende de um acesso que nem toda box dá (`MONITOR_INPUT`); sem ele, fica só o botão da barra.
+
 ## Velocidade
 
 Só no **SDM660**, onde foi medido. Nos outros o app não mexe na CPU. São dois perfis, na Central:
@@ -68,7 +70,7 @@ O MOD não tem servidor, anúncio nem coleta de dados. Se você ligar **Temperat
 | `Lateral`, `Espelho`, `Sinais` | Barra lateral, Wi-Fi e sinal |
 | `Paineis` | Divisão de dois ou três apps |
 | `Controle` | Controle de TV na tela |
-| `Motor`, `AdbLocal`, `wm/ModWm` | Acesso e motor de janelas |
+| `Motor`, `AdbLocal`, `wm/ModWm`, `wm/Toque` | Acesso, motor de janelas e toque no vídeo |
 | `wm/Desfaz` | Guarda e devolve os ajustes |
 | `Arranque`, `Carrega`, `Carregamento` | Partida e tela de abertura |
 | `Caixa` | O que a box é e o que já foi testado |

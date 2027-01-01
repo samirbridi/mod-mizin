@@ -40,12 +40,14 @@ import java.util.List;
  * Entrada:  P modo;pkg;l;t;r;b;folga;intentUri[TAB...]   posiciona tudo numa única transação (1º = principal)
  *           O modo;pkg;l;t;r;b;folga;intentUri     abre por cima, sem tirar nada de trás
  *           C tecla pkg                            tecla de controle remoto para um app de TV
+ *           T pkg;l;t;r;b[TAB...]                  apps de TV à vista, em que o toque no vídeo avisa (vazio = nenhum)
  *           W uid pkg                              app de rota: quando a navegação começa, a janela é medida de novo
  *           I intentUri                            abre um intent (ex.: rota no Waze)
  *           R pkg        fecha a tarefa            K codigo   tecla (4 = voltar)
  *           X id comando roda um comando de shell  Q          pede o estado
  *           F nome alvo recurso valor   registra (sem ligar) uma medida do Android; do 14 em diante o comando "cmd overlay" recusa
  * Saída:    S id;pkg;modo;tipo;visivel;l;t;r;b[TAB...]   tarefas, da frente para o fundo
+ *           T pkg x y    toque simples no vídeo de um app de TV
  *           X id texto | E erro | OK pronto
  */
 public final class ModWm {
@@ -75,6 +77,7 @@ public final class ModWm {
         HandlerThread ht = new HandlerThread("modwm");
         ht.start();
         h = new Handler(ht.getLooper());
+        final Handler principal = new Handler(Looper.getMainLooper());
         // noutra versão do Android esta parte pode faltar; os comandos de shell continuam valendo
         try { atm.registerTaskStackListener(new TaskStackListener() {
             @Override public void onTaskStackChanged() { poke(60); }
@@ -89,6 +92,7 @@ public final class ModWm {
                     final String line = s;
                     if (line.startsWith("X ")) new Thread(() -> shell(line)).start();
                     else if (line.startsWith("F ")) medida(line.substring(2)); // aqui mesmo: o comando que liga vem logo atrás
+                    else if (line.startsWith("T")) principal.post(() -> Toque.areas(line.length() > 2 ? line.substring(2) : ""));
                     else h.post(() -> run(line));
                 }
             } catch (Throwable ignored) { }
@@ -445,6 +449,7 @@ public final class ModWm {
 
     /** Tecla do controle na tela: vai para o app de TV, mesmo que o último toque tenha sido no app ao lado. */
     private static void controle(int k, String pkg) throws Exception {
+        semToque();
         for (RootTaskInfo t : atm.getAllRootTaskInfos()) {
             if (t.displayId != 0 || !t.visible || t.getActivityType() != STANDARD) continue;
             if (pkg.equals(owner(t))) break;
@@ -454,7 +459,24 @@ public final class ModWm {
             h.postDelayed(() -> key(k), 80);
             return;
         }
-        key(k);
+        h.postDelayed(() -> key(k), 80);
+    }
+
+    private static Object janelas;
+    private static java.lang.reflect.Method modoToque;
+
+    /** Depois de um toque, o Android gasta a primeira tecla só para mostrar de novo o que está selecionado: sai antes do modo de toque. */
+    private static void semToque() {
+        try {
+            if (modoToque == null) {
+                Object b = Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, "window");
+                janelas = Class.forName("android.view.IWindowManager$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
+                for (java.lang.reflect.Method m : Class.forName("android.view.IWindowManager").getMethods())
+                    if ("setInTouchMode".equals(m.getName())) modoToque = m;
+            }
+            // do 14 em diante a chamada leva também o número da tela
+            if (modoToque.getParameterTypes().length == 1) modoToque.invoke(janelas, false); else modoToque.invoke(janelas, false, 0);
+        } catch (Throwable e) { out("E modo toque " + (e.getCause() != null ? e.getCause() : e)); } // a tecla vai assim mesmo
     }
 
     private static volatile int vez;
@@ -555,7 +577,7 @@ public final class ModWm {
         out("X " + s.substring(2, sp) + " " + roda(s.substring(sp + 1)));
     }
 
-    private static String roda(String cmd) {
+    static String roda(String cmd) {
         StringBuilder o = new StringBuilder();
         try {
             Process p = new ProcessBuilder("/system/bin/sh", "-c", cmd).redirectErrorStream(true).start();
