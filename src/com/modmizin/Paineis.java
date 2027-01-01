@@ -3,7 +3,9 @@ package com.modmizin;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.graphics.PixelFormat;
+import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,14 +18,17 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * Até três apps na tela, no estilo do Android Auto. s[0] é o principal; os demais ficam à direita.
- * Os toques são sempre do app. Um toque simples num app do lado, sem mais nenhum em seguida, troca os dois de lugar.
- * Tela cheia: ícone do app na barra lateral, ou o botão de 1, 2 ou 3 apps.
+ * Os toques são sempre do app. Quem muda os apps de lugar é o ícone na barra lateral: o de um app do lado o leva para o
+ * lugar principal; o do principal põe em tela cheia e volta. O botão de 1, 2 ou 3 apps diz quantos aparecem.
  */
 final class Paineis {
     /** Respiro do Waze, que encosta os botões nas bordas quando está largo. */
@@ -33,6 +38,10 @@ final class Paineis {
     private static final int LADO = 640;
     /** Modos de janela do Android usados pelo motor. */
     private static final int INTEIRA = 1, PAINEL = 6;
+    /** Apps que ficam com o miolo vazio quando o Android os recria em outro tamanho: são reabertos já no tamanho novo. */
+    private static final String FRAGEIS = ",com.global.veloplaytv,";
+    /** Menor janela que cada app aceita, em pixels. */
+    private static final Map<String, Point> MINIMOS = new HashMap<>();
     private static Paineis eu;
 
     private final Context c;
@@ -40,10 +49,14 @@ final class Paineis {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final List<String> s;
     private final Set<String> vistos = new HashSet<>();
+    /** Último lugar de cada app frágil: 0 = principal, 1 = lateral inteiro, 2 = meio lateral, 3 = tela cheia. */
+    private final Map<String, Integer> lugar = new HashMap<>();
     private View alca, guia;
     private int n, pct;
     private boolean cheio, frente;
     private long mudou, voltei;
+    /** App de TV à vista, se houver: o que o controle na tela comanda. */
+    private Motor.Tarefa tv;
     /** Último toque no Voltar. */
     static long tecla;
 
@@ -55,7 +68,6 @@ final class Paineis {
         n = Mod.sp(c).getInt("paineis_n", 2);
         pct = Mod.sp(c).getInt("lado_pct", 0);
         Motor.get(c).ouvinte = this::estado;
-        Motor.get(c).toque = this::dentro;
         Motor.get(c).ligou = () -> { if (frente) desenha(); };
         Mod.ouvir(() -> { if (frente) desenha(); });
     }
@@ -68,6 +80,7 @@ final class Paineis {
     int quantos() { return n; }
     int naTela() { return Math.min(n, s.size()); }
     boolean naFrente() { return frente; }
+    Motor.Tarefa tv() { return tv; }
     boolean dividido() { return frente && naTela() > 1; }
     List<String> visiveis() { return new ArrayList<>(s.subList(0, naTela())); }
 
@@ -85,20 +98,9 @@ final class Paineis {
         int i = s.indexOf(pkg);
         if (i >= naTela()) i = -1;
         if (i < 0) { entra(pkg); cheio = false; }
-        else if (i > 0) { s.set(i, s.get(0)); s.set(0, pkg); cheio = false; }
+        // se o principal não cabe do lado, trocar os dois o cortaria: o outro abre em tela cheia, e de novo volta à divisão
+        else if (i > 0) { cheio = largo(s.get(0)); s.set(i, s.get(0)); s.set(0, pkg); }
         else cheio = frente && naTela() > 1 && !cheio;
-        aplica();
-    }
-
-    /** Toque simples num app do lado, sem mais nenhum depois. Se o toque mexeu na música (tocar, pausar, trocar), fica como está. */
-    private void dentro(String m) {
-        String[] f = m.split(" ");
-        String pkg = f[0];
-        int i = s.indexOf(pkg);
-        if (!dividido() || cheio || i < 1 || i >= naTela()) return;
-        if (Midia.sessao() != null && pkg.equals(Midia.sessao().getPackageName()) && Midia.mudou >= Long.parseLong(f[1])) return;
-        s.set(i, s.get(0));
-        s.set(0, pkg);
         aplica();
     }
 
@@ -168,6 +170,7 @@ final class Paineis {
             aplica();
             return;
         }
+        if (!basico() && reabre(pkg, 3, () -> sozinho(pkg))) return;
         esconde();
         String u = Mod.uri(c, pkg);
         if (basico() || !Motor.get(c).pronto()) simples(pkg);
@@ -194,7 +197,10 @@ final class Paineis {
     }
 
     /** A tela mudou de tamanho ou de densidade: recalcula os painéis abertos. */
-    void refaz() { if (!basico() && frente && naTela() > 0) aplica(); }
+    void refaz() {
+        MINIMOS.clear();
+        if (!basico() && frente && naTela() > 0) aplica();
+    }
 
     /** Chamado ao ir para o Início: some com a alça na hora, sem esperar o sistema avisar. */
     void sai() { mudou = 0; esconde(); }
@@ -229,8 +235,35 @@ final class Paineis {
         return i == 1 ? new Rect(corte + g, a[1], a[2], meio) : new Rect(corte + g, meio, a[2], a[3]);
     }
 
+    /** O app exige uma janela maior que a do lado? O Android obedece ao app e a janela passaria da borda da tela. */
+    private boolean largo(String pkg) {
+        Point m = MINIMOS.computeIfAbsent(pkg, p -> {
+            Intent i = c.getPackageManager().getLaunchIntentForPackage(p);
+            try {
+                ActivityInfo.WindowLayout w = i == null ? null : c.getPackageManager().getActivityInfo(i.getComponent(), 0).windowLayout;
+                if (w != null) return new Point(w.minWidth, w.minHeight);
+            } catch (Exception ignored) { }
+            return new Point();
+        });
+        Rect r = espaco(1, limita(pct));
+        return m.x > r.width() || m.y > r.height();
+    }
+
+    /** Um app frágil vai mudar de lugar: fecha-o, e quem chamou o abre de novo em seguida. */
+    private boolean reabre(String pkg, int novo, Runnable depois) {
+        if (!FRAGEIS.contains("," + pkg + ",")) return false;
+        Integer antes = lugar.put(pkg, novo);
+        if (antes == null || antes == novo || !Motor.get(c).pronto()) return false;
+        segura();
+        Motor.get(c).shell("am force-stop " + pkg, x -> depois.run());
+        return true;
+    }
+
     private void aplica() {
         int t = naTela();
+        if (t > 1 && !cheio && !largo(s.get(0)))
+            for (int i = 1; i < t; i++) if (largo(s.get(i))) { Collections.swap(s, 0, i); break; }
+        for (int i = 0; i < t; i++) if (reabre(s.get(i), i > 0 ? t - 1 : t == 1 || cheio ? 3 : 0, this::aplica)) return;
         Mod.sp(c).edit().putString("paineis", String.join(",", s)).putInt("paineis_n", n).putInt("lado_pct", pct).apply();
         if (t == 0) return;
         pct = limita(pct);
@@ -259,8 +292,25 @@ final class Paineis {
         @Override public void run() { Motor.get(c).manda("Q"); }
     };
 
+    private void achaTv(List<Motor.Tarefa> l) {
+        Motor.Tarefa a = null;
+        List<Rect> antes = new ArrayList<>();
+        for (Motor.Tarefa t : l) {
+            if (!t.visivel) continue;
+            if (t.tipo != 1 || t.pkg.equals(c.getPackageName())) break;
+            boolean coberta = false;
+            for (Rect r : antes) coberta |= r.contains(t.r);
+            if (!coberta && Controle.deTv(c, t.pkg)) { a = t; break; }
+            antes.add(t.r);
+        }
+        boolean mudou = a == null ? tv != null : tv == null || !a.pkg.equals(tv.pkg) || !a.r.equals(tv.r);
+        tv = a;
+        if (mudou) { Controle.confere(c); Mod.avisa(); }
+    }
+
     private void estado(List<Motor.Tarefa> l) {
         if (basico()) return;
+        achaTv(l);
         long dt = SystemClock.uptimeMillis() - mudou;
         Motor.Tarefa topo = null;
         Set<String> agora = new HashSet<>();
@@ -304,7 +354,7 @@ final class Paineis {
 
     // ---- a única barra de ajuste
 
-    private WindowManager.LayoutParams lp(int x, int y, int w, int alt) {
+    static WindowManager.LayoutParams lp(int x, int y, int w, int alt) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(w, alt, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
@@ -327,7 +377,6 @@ final class Paineis {
     }
 
     private void limpa() {
-        Motor.get(c).manda("T");
         tira(alca);
         tira(guia);
         alca = guia = null;
@@ -336,18 +385,7 @@ final class Paineis {
     private void desenha() {
         View va = alca;
         alca = null;
-        int t = naTela();
-        StringBuilder z = new StringBuilder("T");
-        if (t > 1 && !cheio) {
-            for (int i = 1; i < t; i++) {
-                Rect r = espaco(i, pct);
-                // a beirada é da barra de ajuste
-                z.append(i == 1 ? ' ' : '\t').append(s.get(i)).append(';').append(r.left + Mod.dp(c, VAO)).append(';').append(r.top).append(';')
-                        .append(r.right).append(';').append(r.bottom);
-            }
-            alca();
-        }
-        Motor.get(c).manda(z.toString());
+        if (naTela() > 1 && !cheio) alca();
         tira(va);
     }
 

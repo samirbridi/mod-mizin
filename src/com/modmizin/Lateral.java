@@ -3,8 +3,10 @@ package com.modmizin;
 import android.app.Service;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.PixelFormat;
 import android.graphics.Typeface;
@@ -77,7 +79,6 @@ public class Lateral extends Service {
             Clima.confere(Lateral.this);
             Luz.confere(Lateral.this);
             Desempenho.trava(Lateral.this);
-            Tela.ajusta(Lateral.this);
             h.postDelayed(this, 60000 - System.currentTimeMillis() % 60000 + 50);
         }
     };
@@ -115,19 +116,29 @@ public class Lateral extends Service {
                 + "cmd notification allow_listener com.modmizin/com.modmizin.Midia; "
                 // ao mudar o launcher padrao a ROM guarda aqui a primeira tela inicial do pacote, que e a de carregamento
                 + "pm disable-user --user 0 com.sd.ball >/dev/null 2>&1; case $(getprop persist.vendor.launcher.select) in com.modmizin/*Carrega) setprop persist.vendor.launcher.select com.modmizin/com.modmizin.MainActivity;; esac", null);
-        Tela.ajusta(this);
+        Tela.normal(this);
         Desempenho.inicia(this);
         h.removeCallbacks(calor);
         h.postDelayed(calor, 15000);
         Rede.vigia(this);
         Luz.posicao(this);
+        Tela.encaixa(this);
+        IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        f.addDataScheme("package");
+        registerReceiver(novoApp, f);
     }
+
+    private final BroadcastReceiver novoApp = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { Controle.esquece(); Tela.encaixa(c); }
+    };
 
     @Override
     public void onDestroy() {
+        try { unregisterReceiver(novoApp); } catch (IllegalArgumentException ignored) { }
         h.removeCallbacksAndMessages(null);
         Mod.parar(muda);
         fechaMenu();
+        Controle.fecha();
         if (barra != null) try { wm.removeView(barra); } catch (Exception ignored) { }
         barra = null;
         if (eu == this) eu = null;
@@ -144,7 +155,7 @@ public class Lateral extends Service {
             tamanho = novo;
             fechaMenu();
             wm.updateViewLayout(barra, lp(Mod.dp(this, Mod.RAIL_DP), ViewGroup.LayoutParams.MATCH_PARENT));
-            Tela.ajusta(this);
+            Motor.get(this).recuo();
             Paineis.get(this).refaz();
         }
         atualiza();
@@ -174,7 +185,8 @@ public class Lateral extends Service {
     private void atualiza() {
         if (barra == null) return;
         List<String> l = lista();
-        String novo = l + "|" + Luz.noite(this) + "|" + Sinais.altura(this);
+        boolean tv = Paineis.get(this).tv() != null;
+        String novo = l + "|" + Luz.noite(this) + "|" + Sinais.altura(this) + tv;
         if (!novo.equals(desenho)) { desenho = novo; pinta(l); }
         sinais.diz();
         relogio.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
@@ -186,7 +198,7 @@ public class Lateral extends Service {
             v.setVisibility(i < 0 ? View.INVISIBLE : View.VISIBLE);
             v.setBackground(Mod.caixa(this, i == 0 ? t.acc : t.mut, 3));
             ViewGroup.LayoutParams q = v.getLayoutParams();
-            int w = Mod.dp(this, i == 0 ? 40 : 14);
+            int w = Mod.dp(this, i == 0 ? 46 : i == 1 ? 26 : 10); // grande, médio e pequeno, como na tela
             if (q.width != w) { q.width = w; v.setLayoutParams(q); }
         }
         barra.post(() -> { for (View v : ESPELHOS) v.invalidate(); });
@@ -222,6 +234,7 @@ public class Lateral extends Service {
             apps.addView(b, new LinearLayout.LayoutParams(Mod.dp(this, 76), Mod.dp(this, vao(l.size()))));
         }
         barra.addView(apps, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (Paineis.get(this).tv() != null) botao(R.drawable.i_controle, "Controle da TV", t, v -> Controle.alterna(this));
         botao(R.drawable.i_back, "Voltar", t, v -> Paineis.get(this).volta());
         botao(R.drawable.i_home, "Início", t, v -> tela("home"));
         if (!Paineis.get(this).basico()) botao(R.drawable.i_split, "Quantos apps na tela", t, v -> menu());
@@ -294,11 +307,11 @@ public class Lateral extends Service {
         m.addView(b, p);
     }
 
-    /** Quantos ícones cabem entre o relógio e os quatro botões, para nenhum ficar cortado numa tela baixa. */
-    private int lugares() { return Math.max(2, Math.min(6, livre() / 80)); }
+    /** Quantos ícones cabem entre o relógio e os botões de baixo, para nenhum ficar cortado numa tela baixa. */
+    private int lugares() { return Math.max(2, Math.min(6, livre() / 78)); }
 
     private int livre() {
-        return Math.round(Tela.real(this).heightPixels / getResources().getDisplayMetrics().density) - 36 - 36 - Sinais.altura(this) - 4 * 68;
+        return Math.round(Tela.real(this).heightPixels / Tela.escala(this)) - 36 - 36 - Sinais.altura(this) - (Paineis.get(this).tv() == null ? 4 : 5) * 68;
     }
 
     /** Altura de cada ícone em dp: 84, ou um pouco menos quando a tela é baixa. */

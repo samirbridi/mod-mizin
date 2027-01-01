@@ -23,9 +23,8 @@ Hora, destino, casa, trabalho, música e atalhos que abrem dois ou três apps de
 
 ![Três apps](telas/tres_apps.jpg)
 
-Um toque num app menor, ou no ícone dele na barra, troca de lugar com o maior. O toque direto no app depende do acesso
-da box e não funciona no simulador. Para ver um deles em tela cheia,
-toque no ícone dele na barra lateral.
+O toque na tela é sempre do app. Para levar um app menor ao lugar do maior, toque no ícone dele na barra lateral; toque de
+novo para ver em tela cheia e mais uma vez para voltar. A marca embaixo do ícone mostra o tamanho de cada um.
 A divisão funciona nos Androids 13, 14 e 15.
 
 ## Central

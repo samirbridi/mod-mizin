@@ -22,12 +22,20 @@ Nada disso sobrevive a um reinício; é refeito a cada partida. Durante a instal
 |---|---|
 | Tela inicial padrão | Ao remover |
 | Janelas livres e apps redimensionáveis (`settings global`) | Valor de antes |
-| Densidade da tela, para caber sempre a mesma área | Valor de antes |
+| Cada app passa a enxergar só o espaço dele (`ALWAYS_SANDBOX_DISPLAY_APIS`, do próprio Android), para os de vídeo não passarem da borda | `am compat reset`, app por app |
 | Espaço para a barra, topo de 1 px e botões das janelas (ajustes de recurso) | Desativados |
 | Bolinha flutuante de fábrica (`com.sd.ball`) desativada | Reativada |
 | `persist.vendor.launcher.select`, `captive_portal_mode` e modo noturno | Valor de antes |
 
-Os valores de antes ficam em `/data/local/tmp/modmizin.antes` (`wm/Desfaz.java`). O botão **Remover o MOD** desinstala primeiro e devolve depois. Numa desinstalação comum, o motor percebe que o app sumiu e faz o mesmo. A partição do sistema nunca é alterada.
+Os valores de antes ficam em `/data/local/tmp/modmizin.antes`, e a lista de apps, em `modmizin.apps` (`wm/Desfaz.java`). O botão **Remover o MOD** desinstala primeiro e devolve depois. Numa desinstalação comum, o motor percebe que o app sumiu e faz o mesmo. A partição do sistema nunca é alterada.
+
+## Tamanho
+
+Os apps usam a densidade normal da box. As telas e a barra do MOD têm escala própria (`Tela.escala`), calculada pela tela real. Até a 0.5 o MOD reduzia a densidade da box inteira; ao atualizar, ele devolve o valor de antes.
+
+## Apps de TV
+
+Apps feitos para TV ignoram o toque durante o vídeo e só obedecem a teclas de controle remoto. Quando um deles está à vista, a barra ganha o botão **Controle da TV** (`Controle`), e o motor entrega a tecla ao app certo mesmo que o último toque tenha sido no app ao lado.
 
 ## Velocidade
 
@@ -59,12 +67,13 @@ O MOD não tem servidor, anúncio nem coleta de dados. Se você ligar **Temperat
 | `MainActivity`, `Sobre` | Início, Apps, Central e Aparência |
 | `Lateral`, `Espelho`, `Sinais` | Barra lateral, Wi-Fi e sinal |
 | `Paineis` | Divisão de dois ou três apps |
-| `Motor`, `AdbLocal`, `wm/ModWm`, `wm/Toque` | Acesso e motor de janelas |
+| `Controle` | Controle de TV na tela |
+| `Motor`, `AdbLocal`, `wm/ModWm` | Acesso e motor de janelas |
 | `wm/Desfaz` | Guarda e devolve os ajustes |
 | `Arranque`, `Carrega`, `Carregamento` | Partida e tela de abertura |
 | `Caixa` | O que a box é e o que já foi testado |
 | `Desempenho` | Velocidade e calor |
-| `Desenho`, `Foto`, `Marca`, `Luz`, `Tela` | Fundos, logo, dia e noite, tamanho |
+| `Desenho`, `Foto`, `Marca`, `Luz`, `Tela` | Fundos, logo, dia e noite, escala e encaixe dos apps |
 | `Clima` | Temperatura do lugar, pelo Open-Meteo.com |
 | `Rede` | Reabre o Waze que nasceu sem internet |
 | `stubs/` | Assinaturas internas do Android 13, 14 e 15: compilam, mas não entram no APK |

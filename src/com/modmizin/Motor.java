@@ -45,10 +45,16 @@ final class Motor {
             "android dimen/status_bar_height_default 0x05 0x00000100",
             "com.android.systemui dimen/status_bar_padding_top 0x05 0x00002801");
 
-    /** Recuo dos apps para a barra lateral. */
-    private static final String RECUO = "cmd overlay list | grep -q '\\[x\\] com.android.shell:ModLeftRail$' || { "
-            + fabrica("ModLeftRail", "android", "dimen/waterfall_display_left_edge_size", "0x05", String.format("0x%06x01", Mod.RAIL_DP))
-            + "cmd overlay enable --user 0 com.android.shell:ModLeftRail; }";
+    /** Recuo dos apps para a barra lateral, em pixels: a barra não muda de tamanho com a densidade dos apps. */
+    void recuo() {
+        int px = Mod.dp(c, Mod.RAIL_DP);
+        String n = "ModRecuo" + px, v = String.format("0x%06x00", px), e = "com.android.shell:" + n;
+        if (NOVO) manda("F " + n + " android dimen/waterfall_display_left_edge_size " + v);
+        shell("cmd overlay list | grep -q '\\[x\\] " + e + "$' || { "
+                + (NOVO ? "" : "cmd overlay fabricate --target android --name " + n + " android:dimen/waterfall_display_left_edge_size 0x05 " + v + "; ")
+                + "cmd overlay enable --user 0 " + e + "; }; "
+                + "for o in $(cmd overlay list | grep -oE '\\[x\\] com.android.shell:Mod(LeftRail|Recuo[0-9]+)$' | cut -c5-); do [ $o = " + e + " ] || cmd overlay disable --user 0 $o; done", null);
+    }
 
     private static String fabrica(String nome, String alvo, String recurso, String tipo, String valor) {
         if (NOVO && "0x05".equals(tipo)) { MEDIDAS.add("F " + nome + " " + alvo + " " + recurso + " " + valor); return ""; }
@@ -89,7 +95,6 @@ final class Motor {
     private int seq, falhas;
     private boolean parado;
     Consumer<List<Tarefa>> ouvinte;
-    Consumer<String> toque;
     Runnable ligou;
 
     private Motor(Context c) {
@@ -126,9 +131,10 @@ final class Motor {
             try {
                 // O app_process da Suding dorme 25 s antes de abrir uma classe; o debuggerd só interrompe esse sono. Ao ligar a box
                 // ele demora a chegar lá: espera o sono começar, porque um aviso antes da hora se perde.
+                // Quando o app some, o adbd manda um SIGHUP: sem o "trap" o motor morreria antes de devolver os ajustes (Desfaz.vigia).
                 AdbLocal o = adb = new AdbLocal("(p=$$; n=0; while [ $n -lt 300 ] && [ -d /proc/$p ]; do case \"$(cat /proc/$p/wchan)\" in "
                         + "*nanosleep*) debuggerd -b $p; break;; esac; n=$((n+1)); sleep 0.1; done) >/dev/null 2>&1 & export CLASSPATH='" + c.getApplicationInfo().sourceDir
-                        + "'; exec app_process /system/bin com.modmizin.wm.ModWm 2>&1");
+                        + "'; trap '' HUP; exec app_process /system/bin com.modmizin.wm.ModWm 2>&1");
                 BufferedReader r = new BufferedReader(new InputStreamReader(adb.saida, StandardCharsets.UTF_8));
                 String s;
                 while ((s = r.readLine()) != null) {
@@ -172,7 +178,9 @@ final class Motor {
     void ajustes() {
         shell(portaria(rede(c)), null);
         for (String m : MEDIDAS) manda(m);
-        shell(RECUO, null);
+        recuo();
+                            try { manda("W " + c.getPackageManager().getApplicationInfo(Mod.WAZE, 0).uid + " " + Mod.WAZE); }
+                            catch (android.content.pm.PackageManager.NameNotFoundException ignored) { }
         // o topo primeiro: a tela de abertura espera por ele
         shell(TOPO, x -> {
             Log.i("ModMotor", "topo " + x);
@@ -235,7 +243,7 @@ final class Motor {
     void manda(String s) {
         escrita.post(() -> {
             if (pronto && saida != null) { escreve(s); return; }
-            if (s.startsWith("P ") || s.startsWith("T")) fila.removeIf(f -> f.charAt(0) == s.charAt(0));
+            if (s.startsWith("P ")) fila.removeIf(f -> f.charAt(0) == s.charAt(0));
             fila.add(s);
         });
     }
@@ -262,8 +270,6 @@ final class Motor {
                 l.add(t);
             }
             if (ouvinte != null) ouvinte.accept(l);
-        } else if (s.startsWith("T ")) {
-            if (toque != null) toque.accept(s.substring(2));
         } else if (s.startsWith("V ")) {
             // antes de o Android liberar os dados não há painéis
             if (c.getSystemService(UserManager.class).isUserUnlocked()) Paineis.get(c).raiz(s.substring(2).trim());

@@ -1,5 +1,15 @@
 # O que mudou
 
+## 0.6.0 (em teste)
+- Os apps voltam ao tamanho normal da box. Só a tela inicial e a barra lateral do MOD continuam menores. Quem atualiza não precisa fazer nada.
+- Apps de TV e de vídeo passam a caber no espaço deles, sem cortar o lado direito nem a parte de baixo.
+- **Controle da TV:** com um app de TV aberto, a barra ganha um botão que mostra setas, OK, menu e voltar na tela. É o que faltava para avançar, trocar legenda e idioma nesses apps.
+- O toque na tela é sempre do app, sem espera. Quem troca os apps de lugar é o ícone na barra lateral.
+- A marca embaixo do ícone mostra o tamanho do app: grande, médio ou pequeno.
+- Um app que exige uma janela larga vai sempre para o lugar maior, em vez de passar da borda da tela.
+- Waze: ao começar uma rota, a seta do carro não fica mais escondida atrás da barra de baixo.
+- Correção: desinstalar o app pelo Android podia deixar na box os ajustes do MOD. Agora eles são desfeitos em uns 12 segundos. Remover pela Central já funcionava.
+
 ## 0.5.0 (2026-12-31)
 - A barra lateral mostra o tipo de rede do chip: 2G, 3G, 4G ou 5G.
 - Temperatura do lugar na barra, com o desenho do tempo. Vem desligada: Central, **Temperatura na barra**. Ligada, a box envia a região aproximada (uns 10 km) ao [Open-Meteo.com](https://open-meteo.com/).

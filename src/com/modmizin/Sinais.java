@@ -112,7 +112,7 @@ final class Sinais extends View {
     }
 
     @Override protected void onDraw(Canvas g) {
-        float d = getResources().getDisplayMetrics().density, base = 24 * d;
+        float d = Tela.escala(getContext()), base = 24 * d;
         float x = getWidth() / 2f - (nivelChip < 0 ? 0 : 14 * d);
         p.setStrokeWidth(2.6f * d);
         p.setStrokeCap(Paint.Cap.ROUND);

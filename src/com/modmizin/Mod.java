@@ -27,7 +27,7 @@ import java.util.List;
 final class Mod {
     static final String WAZE = "com.waze", MAPS = "com.google.android.apps.maps", SPOTIFY = "com.spotify.music",
             YT = "com.google.android.youtube", YT_RV = "app.revanced.android.youtube";
-    /** Largura da barra lateral. O recuo do sistema (overlay ModLeftRail) usa o mesmo valor. */
+    /** Largura da barra lateral. O recuo do sistema (Motor.recuo) usa o mesmo valor. */
     static final int RAIL_DP = 88;
 
     static final class Tema {
@@ -89,7 +89,7 @@ final class Mod {
     static Tema tema(Context c) { return Luz.noite(c) ? NOITE : DIA; }
 
     static int dp(Context c, float v) {
-        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
+        return Math.round(v * Tela.escala(c));
     }
 
     static GradientDrawable caixa(Context c, int cor, float raio) {
@@ -137,7 +137,7 @@ final class Mod {
     static TextView texto(Context c, CharSequence s, float tam, int cor, int peso) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, tam);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, tam * Tela.escala(c));
         t.setTextColor(cor);
         t.setTypeface(Typeface.create(Typeface.SANS_SERIF, peso, false));
         t.setIncludeFontPadding(false);

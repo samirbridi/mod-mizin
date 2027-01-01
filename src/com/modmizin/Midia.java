@@ -22,9 +22,6 @@ public class Midia extends NotificationListenerService {
     private static MediaController.Callback cb;
     private static MediaSessionManager.OnActiveSessionsChangedListener troca;
     static Runnable ouvinte;
-    /** Última vez que a música começou, parou ou trocou. */
-    static long mudou;
-    private static String estado = "";
 
     @Override public void onListenerConnected() { liga(this); Arranque.assume(this); }
 
@@ -63,9 +60,6 @@ public class Midia extends NotificationListenerService {
     }
 
     private static void avisa() {
-        MediaMetadata d = atual == null ? null : atual.getMetadata();
-        String e = tocando() + "|" + (d == null ? "" : d.getDescription().getTitle());
-        if (!e.equals(estado)) { estado = e; mudou = SystemClock.uptimeMillis(); }
         if (ouvinte != null) ouvinte.run();
     }
     private static boolean toca(MediaController k) { return k.getPlaybackState() != null && k.getPlaybackState().getState() == PlaybackState.STATE_PLAYING; }

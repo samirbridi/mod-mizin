@@ -277,7 +277,7 @@ public class MainActivity extends Activity {
         if (nome.equals(fundoAtual)) return;
         fundoAtual = nome;
         Bitmap b = Desenho.FOTO.equals(f) ? BitmapFactory.decodeFile(Foto.arquivo(this).getAbsolutePath()) : id != 0 ? BitmapFactory.decodeResource(getResources(), id) : null;
-        fundo.setImageBitmap(b != null ? b : Desenho.fundo(f, t.noite, larga, m.heightPixels, getResources().getDisplayMetrics().density));
+        fundo.setImageBitmap(b != null ? b : Desenho.fundo(f, t.noite, larga, m.heightPixels, Tela.escala(this)));
     }
 
     private String qual() { return Mod.sp(this).getString("fundo", Desenho.ESTRADA); }
@@ -510,7 +510,7 @@ public class MainActivity extends Activity {
         // o aviso comum do Android fica pequeno demais para ler dirigindo
         android.view.ContextThemeWrapper w = new android.view.ContextThemeWrapper(this, t.noite ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert);
         Configuration c = new Configuration();
-        c.densityDpi = Math.round(getResources().getDisplayMetrics().densityDpi * 1.7f);
+        c.densityDpi = Math.round(160 * Tela.escala(this) * 1.7f);
         w.applyOverrideConfiguration(c);
         return new AlertDialog.Builder(w);
     }

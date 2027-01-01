@@ -4,6 +4,7 @@ import android.app.ActivityOptions;
 import android.app.ActivityTaskManager;
 import android.app.ActivityTaskManager.RootTaskInfo;
 import android.app.IActivityTaskManager;
+import android.app.IProcessObserver;
 import android.app.TaskStackListener;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -38,13 +39,13 @@ import java.util.List;
  *
  * Entrada:  P modo;pkg;l;t;r;b;folga;intentUri[TAB...]   posiciona tudo numa única transação (1º = principal)
  *           O modo;pkg;l;t;r;b;folga;intentUri     abre por cima, sem tirar nada de trás
- *           T pkg;l;t;r;b[TAB...]                  apps do lado que trocam com um toque simples (vazio = nenhum)
+ *           C tecla pkg                            tecla de controle remoto para um app de TV
+ *           W uid pkg                              app de rota: quando a navegação começa, a janela é medida de novo
  *           I intentUri                            abre um intent (ex.: rota no Waze)
  *           R pkg        fecha a tarefa            K codigo   tecla (4 = voltar)
  *           X id comando roda um comando de shell  Q          pede o estado
  *           F nome alvo recurso valor   registra (sem ligar) uma medida do Android; do 14 em diante o comando "cmd overlay" recusa
  * Saída:    S id;pkg;modo;tipo;visivel;l;t;r;b[TAB...]   tarefas, da frente para o fundo
- *           T pkg hora   toque simples num app do lado, sem mais toques depois
  *           X id texto | E erro | OK pronto
  */
 public final class ModWm {
@@ -79,7 +80,7 @@ public final class ModWm {
             @Override public void onTaskStackChanged() { poke(60); }
             @Override public void onTaskFocusChanged(int id, boolean f) { poke(60); }
         }); } catch (Throwable e) { out("E tarefas " + e); }
-        final Handler main = new Handler(Looper.getMainLooper());
+        final Runnable vigia = Desfaz.vigia();
         new Thread(() -> {
             try {
                 BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
@@ -88,11 +89,10 @@ public final class ModWm {
                     final String line = s;
                     if (line.startsWith("X ")) new Thread(() -> shell(line)).start();
                     else if (line.startsWith("F ")) medida(line.substring(2)); // aqui mesmo: o comando que liga vem logo atrás
-                    else if (line.startsWith("T")) main.post(() -> Toque.areas(line.length() > 2 ? line.substring(2) : ""));
                     else h.post(() -> run(line));
                 }
             } catch (Throwable ignored) { }
-            Desfaz.vigia();
+            vigia.run();
             System.exit(0);
         }, "entrada").start();
         out("OK pronto");
@@ -142,6 +142,8 @@ public final class ModWm {
                 case 'O': place(arg, true); poke(120); break;
                 case 'I': start(Intent.parseUri(arg, 0), null); poke(120); break;
                 case 'R': { RootTaskInfo t = find(arg); if (t != null) atm.removeTask(t.taskId); poke(120); break; }
+                case 'W': { String[] f = arg.split(" "); rota(Integer.parseInt(f[0]), f[1]); break; }
+                case 'C': { String[] f = arg.split(" "); controle(Integer.parseInt(f[0]), f[1]); break; }
                 case 'K': tecla(Integer.parseInt(arg.trim())); break;
                 case 'Q': state(true); break;
                 default: break;
@@ -390,13 +392,69 @@ public final class ModWm {
         }, 50);
     }
 
-    /** O toque só vale se não era digitação nem a cortina de notificações. */
-    static void tocou(String pkg, long hora) {
-        new Thread(() -> {
-            // "dumpsys input_method" diria o mesmo, mas leva quase um segundo
-            String s = roda("dumpsys window displays 2>/dev/null | grep -E 'mCurrentFocus|InsetsSource .*type=(ITYPE_IME|ime) '");
-            if (!s.contains("visible=true") && !s.contains("NotificationShade")) out("T " + pkg + " " + hora);
+    private static int rotaUid = -1;
+    private static boolean emRota;
+
+    /**
+     * Ao começar uma rota, às vezes o Waze guarda a altura antiga do mapa e a seta fica escondida atrás da barra do tempo de
+     * chegada, até a janela mudar de tamanho. A rota começa junto com o serviço dele em primeiro plano; aí a janela encolhe 1 px e volta.
+     */
+    private static void rota(int uid, String pkg) throws Exception {
+        boolean novo = rotaUid < 0;
+        rotaUid = uid;
+        if (!novo) return;
+        Object b = Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, "activity");
+        Object am = Class.forName("android.app.IActivityManager$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
+        final Runnable v = () -> new Thread(() -> {
+            boolean agora = !"0".equals(roda("dumpsys activity services " + pkg + " | grep -c isForeground=true").trim());
+            h.post(() -> {
+                if (agora && !emRota) h.postDelayed(() -> mede(pkg), 2500);
+                emRota = agora;
+            });
         }).start();
+        Class.forName("android.app.IActivityManager").getMethod("registerProcessObserver", IProcessObserver.class).invoke(am, new IProcessObserver.Stub() {
+            public void onForegroundActivitiesChanged(int p, int u, boolean f) { }
+            public void onForegroundServicesChanged(int p, int u, int tipos) { if (u == rotaUid) { h.removeCallbacks(v); h.postDelayed(v, 150); } }
+            public void onProcessDied(int p, int u) { if (u == rotaUid) { h.removeCallbacks(v); h.postDelayed(v, 150); } }
+            public void onProcessStarted(int p, int u, int pu, String pk, String n) { }
+        });
+    }
+
+    /** Encolhe a janela 1 px e devolve: o app refaz as medidas sem reabrir. */
+    private static void mede(String pkg) {
+        try {
+            RootTaskInfo k = find(pkg);
+            if (k == null || !k.isVisible || k.getWindowingMode() != PAINEL) return;
+            Rect r = new Rect(k.bounds), menor = new Rect(r.left, r.top, r.right, r.bottom - 1);
+            tamanho(k, menor);
+            h.postDelayed(() -> {
+                try {
+                    RootTaskInfo n = find(pkg);
+                    if (n != null && menor.equals(n.bounds)) tamanho(n, r);
+                } catch (Throwable e) { out("E mede " + e); }
+            }, 400);
+        } catch (Throwable e) { out("E mede " + e); }
+    }
+
+    private static void tamanho(RootTaskInfo k, Rect r) throws Exception {
+        if (TRANSICAO) { atm.resizeTask(k.taskId, r, 0); return; }
+        WindowContainerTransaction t = new WindowContainerTransaction();
+        t.setBounds(k.token, r);
+        new WindowOrganizer().applyTransaction(t);
+    }
+
+    /** Tecla do controle na tela: vai para o app de TV, mesmo que o último toque tenha sido no app ao lado. */
+    private static void controle(int k, String pkg) throws Exception {
+        for (RootTaskInfo t : atm.getAllRootTaskInfos()) {
+            if (t.displayId != 0 || !t.visible || t.getActivityType() != STANDARD) continue;
+            if (pkg.equals(owner(t))) break;
+            RootTaskInfo a = find(pkg);
+            if (a == null) return;
+            atm.getClass().getMethod("setFocusedTask", int.class).invoke(atm, a.taskId);
+            h.postDelayed(() -> key(k), 80);
+            return;
+        }
+        key(k);
     }
 
     private static volatile int vez;
