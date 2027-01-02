@@ -65,7 +65,13 @@ public final class ModWm {
     private static final boolean TRANSICAO = Build.VERSION.SDK_INT >= 34;
     /** Largura a partir da qual os apps usam o desenho de tablet. */
     private static final int LARGURA = 600;
-    private static final long ASSENTA = 180, PASSO = 60;
+    /**
+     * O Spotify se recria inteiro (2 a 3 s de tela preta) quando a largura informada passa de 840 dp, o que acontecia a cada ida e volta
+     * da tela cheia. Informando no máximo TETO, ele só estica. Outros apps não precisam, e alguns desenham pela largura informada.
+     */
+    private static final List<String> SE_RECRIA = List.of("com.spotify.music");
+    private static final int TETO = 839;
+    private static final long ASSENTA = 90, PASSO = 30;
     private static IActivityTaskManager atm;
     private static Handler h;
     private static String last = "";
@@ -164,8 +170,9 @@ public final class ModWm {
         int folga;
         /** Desde quando a janela livre está visível; o SystemUI não posiciona janela escondida. */
         long visivel;
-        /** Já foi vista fora do lugar: no 14 a primeira vez pode ser só a animação passando. */
-        boolean fora;
+        /** Onde foi vista fora do lugar, e desde quando: enquanto isso muda, o Android ainda está movendo. */
+        String viu;
+        long desde;
     }
 
     private static void place(String arg, boolean porCima) throws Exception {
@@ -182,6 +189,18 @@ public final class ModWm {
             i.uri = f[7];
             itens.add(i);
             stay.add(i.pkg);
+        }
+        if (!porCima && !cobriu && cobre(itens) && !aVista(itens.get(0).pkg)) {
+            // tela cheia vinda de trás: primeiro ela cobre tudo; arrumar os outros antes deixaria o que está atrás aparecer até ela se desenhar
+            place(arg.split("\t")[0], true);
+            final int esta = round;
+            h.postDelayed(() -> {
+                if (esta != round) return;
+                cobriu = true;
+                try { place(arg, false); } catch (Throwable e) { out("E P " + e); }
+                cobriu = false;
+            }, COBRE);
+            return;
         }
         WindowContainerTransaction t = new WindowContainerTransaction();
         boolean any = false;
@@ -218,7 +237,7 @@ public final class ModWm {
         for (Passo p : mede) p.faz();
         final int mine = ++round;
         tentativas = 0;
-        if (!mudam.isEmpty()) h.postDelayed(() -> assenta(mudam, mine, 80), PASSO);
+        if (!mudam.isEmpty()) h.postDelayed(() -> assenta(mudam, mine, 160), PASSO);
         itens.removeIf(i -> i.inteira);
         h.postDelayed(() -> revisa(itens, mine), 900);
         for (Item i : novos) {
@@ -229,6 +248,31 @@ public final class ModWm {
             Intent n = Intent.parseUri(i.uri, 0);
             if (!novos.contains(i) && !Intent.ACTION_MAIN.equals(n.getAction())) start(n, null);
         }
+    }
+
+    private static boolean cobriu;
+    /** Tempo para o app em tela cheia se desenhar. No 14 passa dos 700 ms em que ele deixa de ser painel. */
+    private static final long COBRE = TRANSICAO ? 900 : 600;
+
+    /** O principal vai ocupar a tela toda, com os outros atrás dele? */
+    private static boolean cobre(List<Item> l) {
+        for (Item i : l) if (!l.get(0).r.contains(i.r)) return false;
+        return !l.isEmpty();
+    }
+
+    /** O app aparece na tela agora, sem outro que o cubra? */
+    private static boolean aVista(String p) throws Exception {
+        List<Rect> antes = new ArrayList<>();
+        for (RootTaskInfo k : atm.getAllRootTaskInfos()) {
+            if (k.displayId != 0 || !k.visible || !own(k) || "com.modmizin".equals(owner(k))) continue;
+            if (k.getActivityType() != STANDARD) return false;
+            if (p.equals(owner(k)) || p.equals(pkg(k.baseActivity))) {
+                for (Rect r : antes) if (r.contains(k.bounds)) return false;
+                return true;
+            }
+            antes.add(k.bounds);
+        }
+        return false;
     }
 
     private interface Passo { void faz() throws Exception; }
@@ -248,6 +292,10 @@ public final class ModWm {
         t.setWindowingMode(k.token, modo);
         if (!TRANSICAO) t.setBounds(k.token, i.r);
         t.setSmallestScreenWidthDp(k.token, LARGURA);
+        if (SE_RECRIA.contains(i.pkg)) {
+            int d = k.configuration.densityDpi;
+            t.setScreenSizeDp(k.token, Math.min(TETO, i.r.width() * 160 / d), i.r.height() * 160 / d);
+        }
     }
 
     /** Vira PAINEL: sem legenda e com o respiro do app. */
@@ -343,7 +391,15 @@ public final class ModWm {
                         RootTaskInfo k = find(i.pkg);
                         if (k == null || !k.isVisible || !s.contains("\t" + k.taskId + " ") || s.contains("\t" + k.taskId + " " + i.r.left + "," + i.r.top + "\t")) continue;
                         fora.add(i);
-                        if (TRANSICAO) { espera |= !i.fora; i.fora = true; continue; }
+                        if (TRANSICAO) {
+                            // pedir de novo com a mudança em andamento só aumenta a fila do Android
+                            int a = s.indexOf("\t" + k.taskId + " ") + 1;
+                            String d = s.substring(a, s.indexOf('\t', a));
+                            long agora = SystemClock.uptimeMillis();
+                            if (!d.equals(i.viu)) { i.viu = d; i.desde = agora; }
+                            espera |= agora - i.desde < (tentativas == 0 ? 900 : 2000);
+                            continue;
+                        }
                         poe(t, k, i, FREEFORM);
                         i.visivel = 0;
                     }
@@ -354,7 +410,9 @@ public final class ModWm {
                         // o lugar só é refeito quando o tamanho muda: encolhe 1 px e volta
                         for (Item i : fora) {
                             RootTaskInfo k = find(i.pkg);
+                            i.viu = null;
                             if (k == null) continue;
+                            if (s.contains("\t" + k.taskId + " " + i.r.left + "," + i.r.top + "x\t")) { reaparece(k, mine); continue; }
                             if (k.getWindowingMode() != PAINEL) { veste(t, k, i); new WindowOrganizer().applyTransaction(t); }
                             atm.resizeTask(k.taskId, new Rect(i.r.left, i.r.top, i.r.right, i.r.bottom - 1), 0);
                             atm.resizeTask(k.taskId, i.r, 0);
@@ -363,10 +421,23 @@ public final class ModWm {
                         return;
                     }
                     new WindowOrganizer().applyTransaction(t);
-                    h.postDelayed(() -> assenta(fora, mine, 80), ASSENTA);
+                    h.postDelayed(() -> assenta(fora, mine, 160), ASSENTA);
                 } catch (Throwable e) { out("E revisa " + e); }
             });
         }).start();
+    }
+
+    /** No lugar certo mas escondida: só volta a ser desenhada se sair de vista e entrar de novo. */
+    private static void reaparece(RootTaskInfo k, int mine) {
+        WindowContainerTransaction t = new WindowContainerTransaction();
+        t.reorder(k.token, false);
+        new WindowOrganizer().applyTransaction(t);
+        h.postDelayed(() -> {
+            if (mine != round) return;
+            WindowContainerTransaction v = new WindowContainerTransaction();
+            v.reorder(k.token, true);
+            new WindowOrganizer().applyTransaction(v);
+        }, 400);
     }
 
     private static int tentativas;
@@ -391,7 +462,7 @@ public final class ModWm {
                 new WindowOrganizer().applyTransaction(t);
                 List<Item> l = new ArrayList<>();
                 l.add(i);
-                h.postDelayed(() -> assenta(l, mine, 80), PASSO);
+                h.postDelayed(() -> assenta(l, mine, 160), PASSO);
             } catch (Throwable e) { out("E late " + e); }
         }, 50);
     }

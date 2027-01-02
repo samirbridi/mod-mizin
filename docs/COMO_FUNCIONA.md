@@ -48,6 +48,10 @@ Só no **SDM660**, onde foi medido. Nos outros o app não mexe na CPU. São dois
 
 Nos dois, os núcleos rápidos ficam travados em até 1,96 GHz: perto de 2,2 GHz a box do autor reiniciou. Tudo é escrito em `/sys` e volta ao de fábrica a cada boot. O controle de calor do kernel continua ligado, com esses limites.
 
+## Preparação dos apps
+
+O Android transforma o código dos apps em código de máquina quando o aparelho está carregando e parado. A box nunca se declara carregando, então os apps instalados ficam na forma mais lenta. `Otimiza` faz esse pedido: quatro minutos depois de ligar, um app por minuto, só com a placa abaixo de 58 °C, `cmd package compile -m speed-profile` (ou `speed`, se o app ainda não tem registro de uso). A projeção do celular e os programas de fábrica ficam de fora. Cada app preparado é anotado em `/data/local/tmp/modmizin.apps`, e a remoção do MOD roda o `--reset` correspondente.
+
 ## Permissões
 
 | Permissão | Para quê |

@@ -13,9 +13,11 @@ import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.SoundEffectConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -34,6 +36,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.LongConsumer;
 import java.util.Set;
 
 /** Barra lateral fixa: relógio, apps, Voltar, Início, divisão e Central. Fica sobre todos os apps. */
@@ -79,6 +82,7 @@ public class Lateral extends Service {
             Clima.confere(Lateral.this);
             Luz.confere(Lateral.this);
             Desempenho.trava(Lateral.this);
+            Otimiza.passo(Lateral.this);
             h.postDelayed(this, 60000 - System.currentTimeMillis() % 60000 + 50);
         }
     };
@@ -124,12 +128,19 @@ public class Lateral extends Service {
         Luz.posicao(this);
         Tela.encaixa(this);
         IntentFilter f = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        f.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        f.addAction(Intent.ACTION_PACKAGE_CHANGED);
         f.addDataScheme("package");
         registerReceiver(novoApp, f);
     }
 
     private final BroadcastReceiver novoApp = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { Controle.esquece(); Tela.encaixa(c); }
+        @Override public void onReceive(Context c, Intent i) {
+            Mod.esqueceApps();
+            Controle.esquece();
+            if (Intent.ACTION_PACKAGE_ADDED.equals(i.getAction())) { Tela.encaixa(c); Otimiza.denovo(); }
+            atualiza();
+        }
     };
 
     @Override
@@ -174,7 +185,17 @@ public class Lateral extends Service {
 
     private void monta() {
         tamanho = Tela.chave(this);
-        barra = Mod.coluna(this);
+        barra = new LinearLayout(this) {
+            @Override public boolean dispatchTouchEvent(MotionEvent e) {
+                int q = e.getActionMasked();
+                if (q != MotionEvent.ACTION_OUTSIDE) {
+                    dedo = q != MotionEvent.ACTION_UP && q != MotionEvent.ACTION_CANCEL;
+                    tocou = SystemClock.uptimeMillis();
+                }
+                return super.dispatchTouchEvent(e);
+            }
+        };
+        barra.setOrientation(LinearLayout.VERTICAL);
         barra.setGravity(Gravity.CENTER_HORIZONTAL);
         if (Carregamento.visivel()) barra.setVisibility(View.INVISIBLE);
         barra.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS); // as teclas são do app: nada aqui aparece "selecionado"
@@ -183,12 +204,21 @@ public class Lateral extends Service {
         atualiza();
     }
 
+    private boolean dedo;
+    private long tocou;
+    private final Runnable depois = this::atualiza;
+
     private void atualiza() {
         if (barra == null) return;
         List<String> l = lista();
         boolean tv = Paineis.get(this).tv() != null;
         String novo = l + "|" + Luz.noite(this) + "|" + Sinais.altura(this) + tv;
-        if (!novo.equals(desenho)) { desenho = novo; pinta(l); }
+        h.removeCallbacks(depois);
+        if (!novo.equals(desenho)) {
+            // refazer a barra com o dedo nela, ou entre os dois toques seguidos, perderia o toque
+            if (!desenho.isEmpty() && (dedo || SystemClock.uptimeMillis() - tocou < 500)) h.postDelayed(depois, 520);
+            else { desenho = novo; pinta(l); }
+        }
         sinais.diz();
         relogio.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
         Mod.Tema t = Mod.tema(this);
@@ -231,7 +261,7 @@ public class Lateral extends Service {
             marcas.put(pkg, m);
             b.setBackground(Mod.toque(this, 0, 18));
             b.setContentDescription(Mod.nome(this, pkg));
-            b.setOnClickListener(v -> { fechaMenu(); Paineis.get(this).toque(pkg); });
+            aoTocar(b, hora -> { fechaMenu(); Paineis.get(this).toque(pkg, hora); });
             apps.addView(b, new LinearLayout.LayoutParams(Mod.dp(this, 76), Mod.dp(this, vao(l.size()))));
         }
         barra.addView(apps, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -242,13 +272,30 @@ public class Lateral extends Service {
         botao(R.drawable.i_tune, "Central", t, v -> tela("central"));
     }
 
+    /** Age no próprio levantar do dedo. O clique do Android espera numa fila: com a tela ocupada, o toque demorava ou se perdia. */
+    private static void aoTocar(View b, LongConsumer faz) {
+        b.setOnClickListener(v -> faz.accept(SystemClock.uptimeMillis())); // para quem não usa o dedo
+        b.setOnTouchListener((v, e) -> {
+            int acao = e.getActionMasked();
+            boolean dentro = e.getX() >= 0 && e.getY() >= 0 && e.getX() < v.getWidth() && e.getY() < v.getHeight();
+            if (acao == MotionEvent.ACTION_DOWN) v.setPressed(true);
+            else if (acao == MotionEvent.ACTION_CANCEL || !dentro) v.setPressed(false);
+            else if (acao == MotionEvent.ACTION_UP && v.isPressed()) {
+                v.setPressed(false);
+                v.playSoundEffect(SoundEffectConstants.CLICK);
+                faz.accept(e.getEventTime());
+            }
+            return true;
+        });
+    }
+
     private void botao(int res, String nome, Mod.Tema t, View.OnClickListener c) {
         LinearLayout b = Mod.linha(this);
         b.setGravity(Gravity.CENTER);
         b.addView(Mod.icone(this, res, t.fg, 30));
         b.setBackground(Mod.toque(this, 0, 18));
         b.setContentDescription(nome);
-        b.setOnClickListener(v -> { if (res != R.drawable.i_split) fechaMenu(); c.onClick(v); });
+        aoTocar(b, hora -> { if (res != R.drawable.i_split) fechaMenu(); c.onClick(b); });
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Mod.dp(this, 72), Mod.dp(this, 62));
         p.topMargin = Mod.dp(this, 6);
         barra.addView(b, p);
@@ -325,20 +372,45 @@ public class Lateral extends Service {
         List<String> r = Mod.fixos(this);
         if (r.size() > max) r = new ArrayList<>(r.subList(0, max));
         for (String p : Paineis.get(this).visiveis()) if (r.size() < max && !r.contains(p)) r.add(p);
-        try {
-            UsageStatsManager u = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
-            long n = System.currentTimeMillis();
-            Map<String, Long> m = new HashMap<>();
-            for (UsageStats x : u.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, n - 12 * 3600000L, n))
-                m.merge(x.getPackageName(), x.getLastTimeUsed(), Math::max);
-            List<String> o = new ArrayList<>(m.keySet());
-            Collections.sort(o, (a, b) -> Long.compare(m.get(b), m.get(a)));
-            int extra = 0;
-            for (String p : o) {
-                if (r.size() >= max || extra >= 2) break;
-                if (m.get(p) > n - 12 * 3600000L && !r.contains(p) && !FORA.contains(p) && Mod.abre(this, p)) { r.add(p); extra++; }
-            }
-        } catch (Exception ignored) { }
+        int extra = 0;
+        for (String p : usados) {
+            if (r.size() >= max || extra >= 2) break;
+            if (!r.contains(p) && !FORA.contains(p) && Mod.abre(this, p)) { r.add(p); extra++; }
+        }
+        consulta();
         return r;
+    }
+
+    /** Apps usados nas últimas 12 horas, do mais recente ao mais antigo. */
+    private List<String> usados = new ArrayList<>();
+    private boolean consultando;
+    private long consultou = -5000;
+    private final Runnable denovo = this::atualiza;
+
+    /** O histórico de uso demora a responder: é lido fora da tela, para o toque nos ícones não esperar por ele. */
+    private void consulta() {
+        long agora = SystemClock.uptimeMillis();
+        h.removeCallbacks(denovo);
+        if (consultando || agora - consultou < 1500) { h.postDelayed(denovo, 1600); return; }
+        consultando = true;
+        new Thread(() -> {
+            List<String> o = new ArrayList<>();
+            try {
+                UsageStatsManager u = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+                long n = System.currentTimeMillis();
+                Map<String, Long> m = new HashMap<>();
+                for (UsageStats x : u.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, n - 12 * 3600000L, n))
+                    if (x.getLastTimeUsed() > n - 12 * 3600000L) m.merge(x.getPackageName(), x.getLastTimeUsed(), Math::max);
+                o.addAll(m.keySet());
+                Collections.sort(o, (a, b) -> Long.compare(m.get(b), m.get(a)));
+            } catch (Exception ignored) { }
+            h.post(() -> {
+                consultando = false;
+                consultou = SystemClock.uptimeMillis();
+                if (o.equals(usados)) return;
+                usados = o;
+                atualiza();
+            });
+        }, "usados").start();
     }
 }

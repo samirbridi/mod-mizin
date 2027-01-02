@@ -23,7 +23,7 @@ import java.util.Map;
  * vista, e some sozinho ou com outro toque no vídeo.
  */
 final class Controle {
-    private static final long SOME = 12000, SEGURA = 420, REPETE = 130;
+    private static final long SOME = 3000, SEGURA = 420, REPETE = 130;
     private static final int BOTAO = 82, VAO = 8;
     private static final Map<String, Boolean> TV = new HashMap<>();
     private static final Handler h = new Handler(Looper.getMainLooper());

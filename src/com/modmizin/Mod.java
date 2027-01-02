@@ -10,7 +10,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -99,9 +100,13 @@ final class Mod {
         return g;
     }
 
+    /** Fundo que escurece ou clareia sob o dedo. Sem a onda do Android: ela é animada à parte e, numa troca de janelas, podia travar a barra. */
     static Drawable toque(Context c, int cor, float raio) {
-        int onda = Color.luminance(cor) > 0.4f && Color.alpha(cor) > 128 ? 0x22000000 : 0x33FFFFFF;
-        return new RippleDrawable(ColorStateList.valueOf(onda), caixa(c, cor, raio), caixa(c, Color.WHITE, raio));
+        boolean claro = Color.luminance(cor) > 0.4f && Color.alpha(cor) > 128;
+        StateListDrawable d = new StateListDrawable();
+        d.addState(new int[]{android.R.attr.state_pressed}, new LayerDrawable(new Drawable[]{caixa(c, cor, raio), caixa(c, Color.alpha(cor) == 0 ? 0x40808080 : claro ? 0x22000000 : 0x33FFFFFF, raio)}));
+        d.addState(new int[0], caixa(c, cor, raio));
+        return d;
     }
 
     static ImageView icone(Context c, int res, int cor, int tam) {
@@ -168,12 +173,22 @@ final class Mod {
         catch (Exception e) { return pkg.substring(pkg.lastIndexOf('.') + 1); }
     }
 
-    static boolean abre(Context c, String pkg) { return c.getPackageManager().getLaunchIntentForPackage(pkg) != null; }
+    static boolean abre(Context c, String pkg) { return uri(c, pkg) != null; }
 
+    private static final java.util.Map<String, String> ABRE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Como abrir o app. Guardado, porque a barra pergunta isso de todos os ícones a cada toque; "não abre" nunca é guardado. */
     static String uri(Context c, String pkg) {
+        String u = ABRE.get(pkg);
+        if (u != null) return u;
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg);
-        return i == null ? null : i.toUri(Intent.URI_INTENT_SCHEME);
+        if (i == null) return null;
+        ABRE.put(pkg, u = i.toUri(Intent.URI_INTENT_SCHEME));
+        return u;
     }
+
+    /** Um app foi instalado, atualizado, desligado ou removido. */
+    static void esqueceApps() { ABRE.clear(); }
 
     static String youtube(Context c) { return abre(c, YT_RV) ? YT_RV : YT; }
 

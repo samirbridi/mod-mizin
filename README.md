@@ -12,7 +12,7 @@ Tela inicial de carro para boxes **Carlinkit com Android 13, 14 ou 15**: barra l
 
 ## Situação: versão de teste
 
-A v0.7.0 foi testada **só em emulador**, com Android 13, 14 e 15. O mesmo motor de janelas roda na box do autor (SC218, SDM660) numa versão particular, mas este app ainda não foi instalado numa box de fábrica. Se você testar, [conte como foi](../../issues/new/choose): é o que mais ajuda agora.
+A v0.8.0 foi testada **só em emulador**, com Android 13, 14 e 15. O mesmo motor de janelas roda na box do autor (SC218, SDM660) numa versão particular, mas este app ainda não foi instalado numa box de fábrica. Se você testar, [conte como foi](../../issues/new/choose): é o que mais ajuda agora.
 
 | Box | Situação |
 |---|---|
@@ -26,8 +26,9 @@ A v0.7.0 foi testada **só em emulador**, com Android 13, 14 e 15. O mesmo motor
 
 - **Tela inicial** com relógio, destino, música e atalhos para abrir dois ou três apps juntos.
 - **Barra lateral** sempre à mão, com os seus apps, Voltar, Início, divisão e Central.
-- **Até três apps na mesma tela.** O toque na tela é sempre do app. O ícone na barra lateral leva um app menor para o lugar do maior; tocar de novo põe em tela cheia. Arraste a divisória para mudar o tamanho.
+- **Até três apps na mesma tela.** O toque na tela é sempre do app. O ícone de um app menor na barra lateral troca os dois de lugar; o do maior, ou dois toques em qualquer um, abre em tela cheia. Arraste a divisória para mudar o tamanho.
 - **Apps no tamanho normal da box.** Só a tela inicial e a barra lateral são menores.
+- **Apps mais rápidos para abrir.** O MOD termina a preparação dos apps que a box nunca faz sozinha.
 - **Controle de TV na tela**, com um toque no vídeo, para apps que só obedecem a controle remoto: pausar, avançar, legenda e idioma.
 - **Tipo de rede e temperatura** na barra. A temperatura é opcional, com dados do [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
 - **Dia e noite** pela altura do sol, ou fixo.

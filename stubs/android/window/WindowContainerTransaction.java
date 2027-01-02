@@ -8,4 +8,5 @@ public final class WindowContainerTransaction { public WindowContainerTransactio
  public WindowContainerTransaction addInsetsSource(WindowContainerToken t, android.os.IBinder dono, int indice, int tipo, Rect r, Rect[] partes){return this;}
  public WindowContainerTransaction removeInsetsSource(WindowContainerToken t, android.os.IBinder dono, int indice, int tipo){return this;}
  public WindowContainerTransaction setSmallestScreenWidthDp(WindowContainerToken t, int w){return this;}
+ public WindowContainerTransaction setScreenSizeDp(WindowContainerToken t, int w, int h){return this;}
  public WindowContainerTransaction reorder(WindowContainerToken t, boolean top){return this;} }

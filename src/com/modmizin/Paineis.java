@@ -28,12 +28,13 @@ import java.util.Set;
 /**
  * Até três apps na tela, no estilo do Android Auto. s[0] é o principal; os demais ficam à direita.
  * Os toques são sempre do app. Quem muda os apps de lugar é o ícone na barra lateral: o de um app do lado o leva para o
- * lugar principal; o do principal põe em tela cheia e volta. O botão de 1, 2 ou 3 apps diz quantos aparecem.
+ * lugar principal; o do principal põe em tela cheia e volta; dois toques seguidos levam qualquer um direto à tela cheia. Com
+ * um app só à vista, o ícone de outro o põe no lugar dele. O botão de 1, 2 ou 3 apps diz quantos aparecem.
  */
 final class Paineis {
     /** Respiro do Waze, que encosta os botões nas bordas quando está largo. */
     private static final int FOLGA = 12;
-    private static final int VAO = 12, MAX = 75;
+    private static final int VAO = 12, MAX = 75, DUPLO = 450;
     /** Largura máxima dos apps do lado: um terço de uma tela comum. */
     private static final int LADO = 640;
     /** Modos de janela do Android usados pelo motor. */
@@ -51,10 +52,15 @@ final class Paineis {
     private final Set<String> vistos = new HashSet<>();
     /** Último lugar de cada app frágil: 0 = principal, 1 = lateral inteiro, 2 = meio lateral, 3 = tela cheia. */
     private final Map<String, Integer> lugar = new HashMap<>();
-    private View alca, guia;
+    private FrameLayout alca;
+    private View guia;
     private int n, pct;
     private boolean cheio, frente;
-    private long mudou, voltei;
+    /** App que está sozinho na tela sem fazer parte da divisão (aberto pela tela Apps, por exemplo). */
+    private String avulso;
+    private long mudou, voltei, quando;
+    /** Ícone do último toque. */
+    private String ultimo;
     /** App de TV à vista, se houver: o que o controle na tela comanda. */
     private Motor.Tarefa tv;
     /** Com dois apps de TV à vista, o último que foi tocado. */
@@ -87,23 +93,44 @@ final class Paineis {
     boolean dividido() { return frente && naTela() > 1; }
     List<String> visiveis() { return new ArrayList<>(s.subList(0, naTela())); }
 
-    /** 0 = principal, 1 ou 2 = lateral, -1 = fora da tela. */
+    /** 0 = principal, 1 ou 2 = lateral, -1 = fora da tela (ou atrás de um app em tela cheia). */
     int posicao(String pkg) {
         int i = s.indexOf(pkg);
-        return frente && i >= 0 && i < naTela() ? i : -1;
+        return frente && i >= 0 && i < (cheio ? 1 : naTela()) ? i : -1;
     }
 
     /** Sem acesso à box, ou num Android em que a divisão não foi testada: um app por vez, do jeito comum. */
     boolean basico() { return !Caixa.divisao() || Motor.get(c).desistiu(); }
 
-    void toque(String pkg) {
+    /** O primeiro toque já age na hora; o segundo só completa o caminho até a tela cheia. Nenhum dos dois espera pelo outro. */
+    void toque(String pkg) { toque(pkg, SystemClock.uptimeMillis()); }
+
+    /** agora = hora em que o dedo tocou, e não a de quando o aviso chegou aqui. */
+    void toque(String pkg, long agora) {
         if (basico()) { simples(pkg); return; }
+        boolean duplo = pkg.equals(ultimo) && agora - quando < DUPLO, so = frente ? cheio || naTela() == 1 : avulso != null;
+        ultimo = duplo ? null : pkg;
+        quando = agora;
         int i = s.indexOf(pkg);
         if (i >= naTela()) i = -1;
-        if (i < 0) { entra(pkg); cheio = false; }
-        // se o principal não cabe do lado, trocar os dois o cortaria: o outro abre em tela cheia, e de novo volta à divisão
-        else if (i > 0) { cheio = largo(s.get(0)); s.set(i, s.get(0)); s.set(0, pkg); }
-        else cheio = frente && naTela() > 1 && !cheio;
+        if (!frente && pkg.equals(avulso)) {
+            // o próprio app que está sozinho: entra na divisão, no lugar principal
+            entra(pkg);
+            Collections.swap(s, 0, s.indexOf(pkg));
+            cheio = false;
+        }
+        else if (i < 0 && !so && !duplo) { entra(pkg); cheio = false; }
+        else if (i != 0) {
+            // se o principal não cabe do lado, trocar os dois o cortaria: o outro abre em tela cheia, e de novo volta à divisão
+            cheio = so || duplo || largo(s.get(0));
+            int j = s.indexOf(pkg);
+            if (j < 0 && s.size() < n) s.add(0, pkg);
+            else {
+                if (j > 0) s.set(j, s.get(0));
+                s.set(0, pkg);
+            }
+        }
+        else cheio = frente && naTela() > 1 && (duplo || !cheio);
         aplica();
     }
 
@@ -274,9 +301,10 @@ final class Paineis {
         for (int i = 0; i < t; i++) {
             String u = Mod.uri(c, s.get(i));
             if (u == null) { s.remove(i); aplica(); return; }
+            // atrás de um app em tela cheia, o que não cabe do lado espera no lugar grande: do lado, ele e o motor brigariam pelo tamanho
             boolean inteira = t == 1 || cheio && i == 0;
             if (i > 0) b.append('\t');
-            b.append(item(PAINEL, s.get(i), inteira ? tudo() : espaco(i, pct), u));
+            b.append(item(PAINEL, s.get(i), inteira ? tudo() : espaco(cheio && largo(s.get(i)) ? 0 : i, pct), u));
         }
         if (!Motor.get(c).pronto()) simples(s.get(0));
         Motor.get(c).manda(b.toString());
@@ -341,6 +369,7 @@ final class Paineis {
         List<String> v = visiveis();
         boolean meu = topo != null && topo.tipo == 1 && v.contains(topo.pkg) && (v.size() == 1 || topo.modo != INTEIRA);
         if (dt < 850) { for (String p : v) if (agora.contains(p)) vistos.add(p); return; }
+        avulso = !meu && topo != null && topo.tipo == 1 && !topo.pkg.equals(c.getPackageName()) ? topo.pkg : null;
         // um app do painel abriu outro (ex.: Waze chamou o Spotify): ele entra no lugar do lateral
         if (topo != null && topo.tipo == 1 && !meu && frente && Mod.abre(c, topo.pkg) && !topo.pkg.equals(c.getPackageName())) {
             entra(topo.pkg);
@@ -396,16 +425,15 @@ final class Paineis {
     }
 
     private void limpa() {
-        tira(alca);
         tira(guia);
-        alca = guia = null;
+        guia = null;
+        if (alca != null) alca.setVisibility(View.GONE);
     }
 
+    /** A divisória é uma janela só, reaproveitada: criar e destruir uma a cada troca custa tempo e, no Android 14 e 15, podia travar a barra. */
     private void desenha() {
-        View va = alca;
-        alca = null;
         if (naTela() > 1 && !cheio) alca();
-        tira(va);
+        else if (alca != null) alca.setVisibility(View.GONE);
     }
 
     private int meioAlca(int p) { return espaco(0, p).right + Mod.dp(c, VAO) / 2; }
@@ -413,20 +441,31 @@ final class Paineis {
     private void alca() {
         int w = Mod.dp(c, 44), alt = Mod.dp(c, 172);
         Mod.Tema k = Mod.tema(c);
+        if (alca != null) {
+            int[] a = area();
+            WindowManager.LayoutParams p = (WindowManager.LayoutParams) alca.getLayoutParams();
+            p.x = meioAlca(pct) - w / 2;
+            p.y = (a[1] + a[3] - alt) / 2;
+            alca.getChildAt(0).setBackground(Mod.caixa(c, k.acc, 5));
+            alca.setVisibility(View.VISIBLE);
+            try { wm.updateViewLayout(alca, p); return; }
+            catch (Exception e) { alca = null; }
+        }
         FrameLayout f = new FrameLayout(c);
         View b = new View(c);
         b.setBackground(Mod.caixa(c, k.acc, 5));
         f.addView(b, new FrameLayout.LayoutParams(Mod.dp(c, 10), Mod.dp(c, 150), Gravity.CENTER));
         f.setContentDescription("Ajustar tamanho");
-        int[] a = area();
+        int[] a = area().clone();
         WindowManager.LayoutParams p = lp(meioAlca(pct) - w / 2, (a[1] + a[3] - alt) / 2, w, alt);
         final int[] novo = {pct};
         f.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    System.arraycopy(area(), 0, a, 0, a.length);
                     novo[0] = pct;
                     guia = new View(c);
-                    guia.setBackgroundColor(k.acc);
+                    guia.setBackgroundColor(Mod.tema(c).acc);
                     wm.addView(guia, lp(meioAlca(pct) - Mod.dp(c, 2), a[1], Mod.dp(c, 4), a[3] - a[1]));
                     return true;
                 case MotionEvent.ACTION_MOVE: {
