@@ -1,6 +1,6 @@
 # O que mudou
 
-## 0.8.0 (sem data)
+## 0.8.0 (2027-01-01)
 - **Ícones da barra, regra nova.** Com um app só na tela, o ícone de outro app o substitui em tela cheia. Com dois ou três, o ícone do maior abre em tela cheia e o de um menor troca os dois de lugar. Dois toques rápidos no ícone abrem aquele app em tela cheia, esteja onde estiver. Em tela cheia, o ícone do próprio app volta à divisão.
 - **Apps abrem mais rápido.** O Android só termina de preparar os apps instalados quando o aparelho está carregando e parado, e a box nunca avisa que está carregando. O MOD passa a pedir essa preparação, um app por vez, alguns minutos depois de ligar e só com a box fria. Na box do autor, a frio, o Waze foi de 5,3 para 2,0 segundos e o YouTube de 3,2 para 1,2. Ocupa um pouco mais de espaço e é desfeito ao remover o MOD.
 - A troca de lugar entre os apps começa na metade do tempo.
